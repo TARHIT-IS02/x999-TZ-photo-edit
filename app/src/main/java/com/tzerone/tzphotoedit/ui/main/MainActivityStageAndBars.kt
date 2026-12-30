@@ -436,11 +436,12 @@ internal fun MainActivity.setupTopBarImpl() {
 
     binding.btnUndo.setOnClickListener {
         hideStylesPopup()
-        if ((optionExpandController.activeToolId == "img_cutout" || optionExpandController.activeToolId == "img_auto_bg") && binding.canvasStage.canUndoCutout()) {
-            if (binding.canvasStage.undoCutoutStep()) {
-                syncHistoryButtons()
-                return@setOnClickListener
+        if (optionExpandController.activeToolId == "img_cutout" || optionExpandController.activeToolId == "img_auto_bg") {
+            if (binding.canvasStage.canUndoCutout()) {
+                binding.canvasStage.undoCutoutStep()
             }
+            syncHistoryButtons()
+            return@setOnClickListener
         }
         if (optionExpandController.activeToolId == "shape_builder" && binding.canvasStage.canUndoShapeBuilder()) {
             if (binding.canvasStage.undoShapeBuilder()) {
@@ -501,11 +502,12 @@ internal fun MainActivity.setupTopBarImpl() {
 
     binding.btnRedo.setOnClickListener {
         hideStylesPopup()
-        if ((optionExpandController.activeToolId == "img_cutout" || optionExpandController.activeToolId == "img_auto_bg") && binding.canvasStage.canRedoCutout()) {
-            if (binding.canvasStage.redoCutoutStep()) {
-                syncHistoryButtons()
-                return@setOnClickListener
+        if (optionExpandController.activeToolId == "img_cutout" || optionExpandController.activeToolId == "img_auto_bg") {
+            if (binding.canvasStage.canRedoCutout()) {
+                binding.canvasStage.redoCutoutStep()
             }
+            syncHistoryButtons()
+            return@setOnClickListener
         }
         if (optionExpandController.activeToolId == "draw" || optionExpandController.activeToolId == "draw_eraser") {
             if (binding.canvasStage.canRedoDrawStroke()) {

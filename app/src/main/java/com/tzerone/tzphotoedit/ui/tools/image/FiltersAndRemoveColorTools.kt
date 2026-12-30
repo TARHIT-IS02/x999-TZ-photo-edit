@@ -81,6 +81,9 @@ internal fun ToolPanelHost.buildRemoveColorToolUi(body: LinearLayout, sel: Canva
         var pendingAddMode = false
         var canvasPicking = false
 
+        val cardBg = if (d) Color.parseColor("#262628") else ThemeManager.cardElevatedBg(false)
+        val cardStroke = if (d) Color.parseColor("#37363B") else ThemeManager.borderColor(false)
+
         lateinit var swEnable: SwitchMaterial
         lateinit var contentBox: LinearLayout
         lateinit var swatchRow: LinearLayout
@@ -93,9 +96,10 @@ internal fun ToolPanelHost.buildRemoveColorToolUi(body: LinearLayout, sel: Canva
 
         fun updatePickLiveDot(col: Int) {
             pickLiveDot.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(5).toFloat()
                 setColor(col)
-                setStroke(dp(1), ThemeManager.borderColor(d))
+                setStroke(dp(1), cardStroke)
             }
         }
 
@@ -151,9 +155,9 @@ internal fun ToolPanelHost.buildRemoveColorToolUi(body: LinearLayout, sel: Canva
             pickingBanner.visibility = View.VISIBLE
             updatePickLiveDot(seedCol)
             tvPickStatus.text = if (isAddingNew) {
-                "Drag canvas to add erase color"
+                "Drag on image to add erase color"
             } else {
-                "Drag canvas to pick erase color"
+                "Drag on image to pick erase color"
             }
             canvasStage.toolMode = CanvasStageView.StageToolMode.EYEDROPPER
             val (cx, cy) = canvasStage.getEyedropperCoords()
@@ -168,26 +172,31 @@ internal fun ToolPanelHost.buildRemoveColorToolUi(body: LinearLayout, sel: Canva
                 selectedSlot = 0
             }
 
-            // Eyedropper button to sample directly from canvas
+            // Rounded-boxy Pick button on the left matching GradientCrop / Color tool styling
             val btnEyedrop = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
-                background = ThemeManager.pillDrawable(context, d, active = canvasPicking, radiusDp = 8)
-                setPadding(dp(9), dp(5), dp(9), dp(5))
+                background = GradientDrawable().apply {
+                    setColor(if (canvasPicking) (if (d) Color.parseColor("#3A3A40") else Color.parseColor("#DCECE9")) else cardBg)
+                    cornerRadius = dp(9).toFloat()
+                    setStroke(dp(1), if (canvasPicking) (if (d) Color.parseColor("#8A8A94") else Color.parseColor("#5FA399")) else cardStroke)
+                }
+                setPadding(dp(10), dp(6), dp(10), dp(6))
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
-                    dp(32)
-                ).apply { marginEnd = dp(6) }
+                    dp(36)
+                ).apply { marginEnd = dp(8) }
                 addView(ImageView(context).apply {
                     setImageResource(R.drawable.ic_eyedropper)
-                    setColorFilter(ThemeManager.pillTextColor(d, canvasPicking))
-                    layoutParams = LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(4) }
+                    setColorFilter(if (canvasPicking) (if (d) Color.WHITE else ThemeManager.textPrimary(false)) else ThemeManager.textPrimary(d))
+                    layoutParams = LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(5) }
                 })
                 addView(TextView(context).apply {
                     text = "Pick"
                     textSize = 11.5f
                     typeface = Typeface.DEFAULT_BOLD
-                    setTextColor(ThemeManager.pillTextColor(d, canvasPicking))
+                    setTextColor(if (canvasPicking) (if (d) Color.WHITE else ThemeManager.textPrimary(false)) else ThemeManager.textPrimary(d))
+                    includeFontPadding = false
                 })
                 setOnClickListener {
                     if (canvasPicking) {
@@ -200,54 +209,36 @@ internal fun ToolPanelHost.buildRemoveColorToolUi(body: LinearLayout, sel: Canva
             }
             swatchRow.addView(btnEyedrop)
 
+            // Rounded square/boxy color swatches (NOT circles)
             targets.forEachIndexed { idx, col ->
                 val isSel = selectedSlot == idx
                 val slotWrap = FrameLayout(context).apply {
-                    layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(38), dp(38)).apply {
                         setMargins(dp(3), dp(1), dp(3), dp(1))
                     }
                 }
-                val dot = View(context).apply {
-                    layoutParams = FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER)
+                val box = View(context).apply {
+                    layoutParams = FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER)
                     background = GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = dp(9).toFloat()
                         setColor(col)
                         setStroke(
-                            dp(if (isSel) 3 else 1),
-                            if (isSel) accentBlue() else Color.parseColor("#64748B")
+                            dp(if (isSel) 2 else 1),
+                            if (isSel) accentBlue() else cardStroke
                         )
                     }
                     setOnClickListener {
-                        stopCanvasPick()
+                        selectedSlot = idx
                         if (isSel) {
-                            val prevSnapshot = getTargetLayers().filterIsInstance<ImageLayer>().associateBy { it.id }
-                            if (prevSnapshot.isEmpty()) return@setOnClickListener
-                            Dialogs.showColorPickerDialog(
-                                context = context,
-                                initialColor = col,
-                                project = getProject(),
-                                onLiveChange = { c ->
-                                    selectedSlot = idx
-                                    pendingAddMode = false
-                                    applyColorToSlot(c)
-                                },
-                                onCancel = {
-                                    updateTargetLayersLive { curLayer -> prevSnapshot[curLayer.id] ?: curLayer }
-                                    renderSwatches()
-                                }
-                            ) { c ->
-                                selectedSlot = idx
-                                pendingAddMode = false
-                                applyColorToSlot(c)
-                                renderSwatches()
-                            }
+                            startCanvasPick(isAddingNew = false)
                         } else {
-                            selectedSlot = idx
-                            renderSwatches()
+                            stopCanvasPick()
                         }
+                        renderSwatches()
                     }
                 }
-                slotWrap.addView(dot)
+                slotWrap.addView(box)
                 if (idx > 0 && isSel) {
                     val badge = TextView(context).apply {
                         text = "×"
@@ -256,7 +247,8 @@ internal fun ToolPanelHost.buildRemoveColorToolUi(body: LinearLayout, sel: Canva
                         gravity = Gravity.CENTER
                         setTextColor(Color.WHITE)
                         background = GradientDrawable().apply {
-                            shape = GradientDrawable.OVAL
+                            shape = GradientDrawable.RECTANGLE
+                            cornerRadius = dp(4).toFloat()
                             setColor(ThemeManager.dangerColor(d))
                         }
                         layoutParams = FrameLayout.LayoutParams(dp(14), dp(14), Gravity.TOP or Gravity.END)
@@ -280,61 +272,41 @@ internal fun ToolPanelHost.buildRemoveColorToolUi(body: LinearLayout, sel: Canva
                 swatchRow.addView(slotWrap)
             }
 
-            // '+' action to add another color to erase
+            // '+' rounded box button — directly launches on-canvas eyedropper (NO popup dialog!)
             val btnAddColor = TextView(context).apply {
                 text = "+"
-                textSize = 17f
+                textSize = 18f
                 typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
+                includeFontPadding = false
                 setTextColor(ThemeManager.textPrimary(d))
                 background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(ThemeManager.cardElevatedBg(d))
-                    setStroke(dp(1), ThemeManager.borderColor(d))
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(9).toFloat()
+                    setColor(if (canvasPicking && pendingAddMode) (if (d) Color.parseColor("#3A3A40") else Color.parseColor("#DCECE9")) else cardBg)
+                    setStroke(dp(1), if (canvasPicking && pendingAddMode) accentBlue() else cardStroke)
                 }
-                layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply {
                     marginStart = dp(4)
                 }
                 setOnClickListener {
-                    stopCanvasPick()
-                    val prevSnapshot = getTargetLayers().filterIsInstance<ImageLayer>().associateBy { it.id }
-                    val prevLayer = activePrimaryImage() ?: return@setOnClickListener
-                    val baseExtra = prevLayer.removeColorAdditional
-                    val seedColor = currentTargets(prevLayer).lastOrNull() ?: Color.WHITE
-                    Dialogs.showColorPickerDialog(
-                        context = context,
-                        initialColor = seedColor,
-                        project = getProject(),
-                        onLiveChange = { c ->
-                            selectedSlot = baseExtra.size + 1
-                            updateTargetLayersLive { curLayer ->
-                                if (curLayer is ImageLayer) {
-                                    val orig = prevSnapshot[curLayer.id] ?: curLayer
-                                    curLayer.copy(removeColorEnabled = true, removeColorAdditional = orig.removeColorAdditional + c)
-                                } else curLayer
-                            }
-                        },
-                        onCancel = {
-                            selectedSlot = baseExtra.size
-                            updateTargetLayersLive { curLayer -> prevSnapshot[curLayer.id] ?: curLayer }
-                            renderSwatches()
-                        }
-                    ) { c ->
-                        selectedSlot = baseExtra.size + 1
-                        updateTargetLayersLive { curLayer ->
-                            if (curLayer is ImageLayer) {
-                                val orig = prevSnapshot[curLayer.id] ?: curLayer
-                                curLayer.copy(removeColorEnabled = true, removeColorAdditional = orig.removeColorAdditional + c)
-                            } else curLayer
-                        }
-                        if (!swEnable.isChecked) swEnable.isChecked = true
-                        renderSwatches()
+                    if (canvasPicking && pendingAddMode) {
+                        stopCanvasPick()
+                    } else {
+                        startCanvasPick(isAddingNew = true)
                     }
+                    renderSwatches()
                 }
             }
             swatchRow.addView(btnAddColor)
         }
         renderSwatchesRef = ::renderSwatches
+
+        // Never auto-erase default White on open — consume flag and start eyedropper pick instead
+        if (com.tzerone.tzphotoedit.ui.tools.pendingAutoEnableOnToolOpen) {
+            com.tzerone.tzphotoedit.ui.tools.pendingAutoEnableOnToolOpen = false
+        }
+        val effectiveRemoveEnabled = il.removeColorEnabled
 
         val headerRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -345,11 +317,6 @@ internal fun ToolPanelHost.buildRemoveColorToolUi(body: LinearLayout, sel: Canva
             ).apply { bottomMargin = dp(4) }
             setPadding(dp(2), 0, dp(2), 0)
         }
-        val shouldAutoEnableRemove = com.tzerone.tzphotoedit.ui.tools.pendingAutoEnableOnToolOpen && !il.removeColorEnabled
-        if (com.tzerone.tzphotoedit.ui.tools.pendingAutoEnableOnToolOpen) {
-            com.tzerone.tzphotoedit.ui.tools.pendingAutoEnableOnToolOpen = false
-        }
-        val effectiveRemoveEnabled = il.removeColorEnabled || shouldAutoEnableRemove
         val tvRemoveEnLabel = TextView(context).apply {
             text = if (effectiveRemoveEnabled) "Enabled : " else "Disabled : "
             textSize = 13f
@@ -361,7 +328,7 @@ internal fun ToolPanelHost.buildRemoveColorToolUi(body: LinearLayout, sel: Canva
         contentBox = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.VISIBLE
-            alpha = if (effectiveRemoveEnabled) 1f else 0.58f
+            alpha = if (effectiveRemoveEnabled) 1f else 0.78f
         }
 
         swEnable = SwitchMaterial(context).apply {
@@ -380,7 +347,7 @@ internal fun ToolPanelHost.buildRemoveColorToolUi(body: LinearLayout, sel: Canva
                 tvRemoveEnLabel.typeface = if (checked) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
                 tvRemoveEnLabel.setTextColor(if (checked) ThemeManager.textPrimary(d) else ThemeManager.textSecondary(d))
                 contentBox.visibility = View.VISIBLE
-                contentBox.alpha = if (checked) 1f else 0.58f
+                contentBox.alpha = if (checked) 1f else 0.78f
                 if (!checked) {
                     stopCanvasPick()
                 }
@@ -389,18 +356,24 @@ internal fun ToolPanelHost.buildRemoveColorToolUi(body: LinearLayout, sel: Canva
                 }
             }
         }
-        if (shouldAutoEnableRemove) {
-            left.post {
-                if (swEnable.isChecked) {
-                    updateTargetLayersLive { curLayer ->
-                        if (curLayer is ImageLayer) curLayer.copy(removeColorEnabled = true) else curLayer
-                    }
-                }
-            }
-        }
         headerRow.addView(swEnable)
         pinHeaderRow(left, headerRow)
         left.addView(contentBox)
+
+        // Clean GradientCrop-style container card holding the pick banner + boxy swatch row
+        val swatchCard = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = GradientDrawable().apply {
+                setColor(cardBg)
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), cardStroke)
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(6) }
+        }
 
         pickLiveDot = View(context).apply {
             layoutParams = LinearLayout.LayoutParams(dp(16), dp(16)).apply {
@@ -409,7 +382,7 @@ internal fun ToolPanelHost.buildRemoveColorToolUi(body: LinearLayout, sel: Canva
         }
         updatePickLiveDot(il.removeColorTarget)
         tvPickStatus = TextView(context).apply {
-            text = "Drag canvas to pick erase color"
+            text = "Drag on image to pick erase color"
             textSize = 11.5f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(accentBlue())
@@ -421,7 +394,7 @@ internal fun ToolPanelHost.buildRemoveColorToolUi(body: LinearLayout, sel: Canva
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(ThemeManager.pillTextColor(d, active = false))
             background = ThemeManager.pillDrawable(context, d, active = false, radiusDp = 8)
-            setPadding(dp(8), dp(3), dp(8), dp(3))
+            setPadding(dp(10), dp(4), dp(10), dp(4))
             setOnClickListener {
                 stopCanvasPick()
                 renderSwatches()
@@ -431,12 +404,12 @@ internal fun ToolPanelHost.buildRemoveColorToolUi(body: LinearLayout, sel: Canva
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
-            setPadding(dp(4), dp(2), dp(4), dp(4))
+            setPadding(dp(2), dp(2), dp(2), dp(6))
             addView(pickLiveDot)
             addView(tvPickStatus)
             addView(btnCancelPick)
         }
-        contentBox.addView(pickingBanner)
+        swatchCard.addView(pickingBanner)
 
         val hsSwatches = HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
@@ -444,15 +417,15 @@ internal fun ToolPanelHost.buildRemoveColorToolUi(body: LinearLayout, sel: Canva
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(4) }
+            )
         }
         swatchRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(2), dp(2), dp(2), dp(2))
         }
         hsSwatches.addView(swatchRow)
-        contentBox.addView(hsSwatches)
+        swatchCard.addView(hsSwatches)
+        contentBox.addView(swatchCard)
 
         addTzPhotoEditSlider(contentBox, "tolerance", 1, 80, il.removeColorTolerance.coerceIn(1, 80), { "$it%" }) { v ->
             contentBox.alpha = 1f
@@ -484,6 +457,16 @@ internal fun ToolPanelHost.buildRemoveColorToolUi(body: LinearLayout, sel: Canva
         }
 
         renderSwatches()
+
+        // If not yet enabled, immediately activate on-canvas eyedropper so the user picks the color first
+        if (!effectiveRemoveEnabled) {
+            left.post {
+                if (left.isAttachedToWindow && !canvasPicking) {
+                    startCanvasPick(isAddingNew = false)
+                    renderSwatches()
+                }
+            }
+        }
     }
     return true
 }

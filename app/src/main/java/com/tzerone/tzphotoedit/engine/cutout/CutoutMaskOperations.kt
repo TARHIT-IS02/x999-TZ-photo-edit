@@ -42,33 +42,86 @@ internal fun CutoutEngine.applyMaskModifiersImpl(
 
     val exp = expandPx.coerceIn(-40, 40)
     if (exp != 0) {
+        // O(w * h) van Herk / Gil-Werman separable sliding-window dilation/erosion
+        // Constant time regardless of radius r (eliminates Expand/Contract slider lag).
         val r = kotlin.math.abs(exp)
+        val win = 2 * r + 1
+        val isDilate = exp > 0
         val tmp = IntArray(w * h)
         val out = IntArray(w * h)
-        val isDilate = exp > 0
+        val maxLen = max(w, h)
+        val prefix = IntArray(maxLen)
+        val suffix = IntArray(maxLen)
+        val colBuf = IntArray(h)
+
+        // Horizontal pass (rows)
         for (y in 0 until h) {
             val row = y * w
-            for (x in 0 until w) {
-                var best = if (isDilate) 0 else 255
-                val x0 = max(0, x - r)
-                val x1 = min(w - 1, x + r)
-                for (kx in x0..x1) {
-                    val v = work[row + kx]
-                    best = if (isDilate) max(best, v) else min(best, v)
+            // Build prefix min/max in blocks of win
+            var x = 0
+            while (x < w) {
+                val end = min(w, x + win)
+                var p = work[row + x]
+                prefix[x] = p
+                var k = x + 1
+                while (k < end) {
+                    val v = work[row + k]
+                    p = if (isDilate) (if (v > p) v else p) else (if (v < p) v else p)
+                    prefix[k] = p
+                    k++
                 }
-                tmp[row + x] = best
+                var s = work[row + end - 1]
+                suffix[end - 1] = s
+                k = end - 2
+                while (k >= x) {
+                    val v = work[row + k]
+                    s = if (isDilate) (if (v > s) v else s) else (if (v < s) v else s)
+                    suffix[k] = s
+                    k--
+                }
+                x = end
+            }
+            for (cx in 0 until w) {
+                val left = max(0, cx - r)
+                val right = min(w - 1, cx + r)
+                val sv = suffix[left]
+                val pv = prefix[right]
+                tmp[row + cx] = if (isDilate) (if (sv > pv) sv else pv) else (if (sv < pv) sv else pv)
             }
         }
+
+        // Vertical pass (columns)
         for (x in 0 until w) {
-            for (y in 0 until h) {
-                var best = if (isDilate) 0 else 255
-                val y0 = max(0, y - r)
-                val y1 = min(h - 1, y + r)
-                for (ky in y0..y1) {
-                    val v = tmp[ky * w + x]
-                    best = if (isDilate) max(best, v) else min(best, v)
+            for (y in 0 until h) colBuf[y] = tmp[y * w + x]
+            var y = 0
+            while (y < h) {
+                val end = min(h, y + win)
+                var p = colBuf[y]
+                prefix[y] = p
+                var k = y + 1
+                while (k < end) {
+                    val v = colBuf[k]
+                    p = if (isDilate) (if (v > p) v else p) else (if (v < p) v else p)
+                    prefix[k] = p
+                    k++
                 }
-                out[y * w + x] = best
+                var s = colBuf[end - 1]
+                suffix[end - 1] = s
+                k = end - 2
+                while (k >= y) {
+                    val v = colBuf[k]
+                    s = if (isDilate) (if (v > s) v else s) else (if (v < s) v else s)
+                    suffix[k] = s
+                    k--
+                }
+                y = end
+            }
+            for (cy in 0 until h) {
+                val top = max(0, cy - r)
+                val bot = min(h - 1, cy + r)
+                val sv = suffix[top]
+                val pv = prefix[bot]
+                out[cy * w + x] = if (isDilate) (if (sv > pv) sv else pv) else (if (sv < pv) sv else pv)
             }
         }
         work = out
@@ -82,10 +135,12 @@ internal fun CutoutEngine.applyMaskModifiersImpl(
     val cPct = contrastPct.coerceIn(0, 100)
     if (cPct > 0) {
         val gain = 1f + cPct / 15f
+        val lut = IntArray(256) { v ->
+            val n = v / 255f
+            (((n - 0.5f) * gain + 0.5f).coerceIn(0f, 1f) * 255f).roundToInt()
+        }
         for (i in work.indices) {
-            val n = work[i] / 255f
-            val boosted = ((n - 0.5f) * gain + 0.5f).coerceIn(0f, 1f)
-            work[i] = (boosted * 255f).roundToInt()
+            work[i] = lut[work[i].coerceIn(0, 255)]
         }
     }
 

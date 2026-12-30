@@ -339,14 +339,14 @@ internal fun MainActivity.syncHistoryButtonsImpl() {
     val inDraw = isOptionExpandInitialized && (optionExpandController.activeToolId == "draw" || optionExpandController.activeToolId == "draw_eraser")
     val inVectorDraw = isOptionExpandInitialized && (optionExpandController.activeToolId == "shape_vector_paint" || optionExpandController.activeToolId == "shape_vector_eraser" || optionExpandController.activeToolId == "img_eraser")
     val canUndo = when {
-        inCutout -> binding.canvasStage.canUndoCutout() || history.canUndo()
+        inCutout -> binding.canvasStage.canUndoCutout()
         inShapeBuilder -> binding.canvasStage.canUndoShapeBuilder() || history.canUndo()
         inDraw -> binding.canvasStage.canUndoDrawStroke()
         inVectorDraw -> binding.canvasStage.canUndoVectorStroke()
         else -> history.canUndo()
     }
     val canRedo = when {
-        inCutout -> binding.canvasStage.canRedoCutout() || history.canRedo()
+        inCutout -> binding.canvasStage.canRedoCutout()
         inDraw -> binding.canvasStage.canRedoDrawStroke()
         inVectorDraw -> binding.canvasStage.canRedoVectorStroke()
         else -> history.canRedo()

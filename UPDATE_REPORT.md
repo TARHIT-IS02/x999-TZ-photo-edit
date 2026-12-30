@@ -688,3 +688,17 @@
 - Tightened `isValidPerspectiveQuad` (`minCross = 0.008 * w * h`, `minEdge = 0.04 * min(w, h)`) and `isSafePerspectiveMatrix` (`relMin = 0.03 * maxAbsW`) to prevent Skia/HWUI near-singular projective vanishing-line black triangle artifacts.
 - Unified drag validation in `handlePerspectiveTouchImpl`: every candidate corner now checks **both** `isValidPerspectiveQuad` and the actual `Matrix.setPolyToPoly` + `isSafePerspectiveMatrix` check before updating, with axis-slide fallback and 12-step binary-search ray clamping so the blue wireframe can never disconnect from the rendered shape, snap flat, or freeze.
 - Guarded `computeLayerLocalVisualBounds` and `SelectionAndHandleOverlays` with `isValidPerspectiveQuad` so the selection bounding box always matches the rendered shape (eliminating the giant stretched selection box seen after exiting Perspective).
+
+## v74 — Auto Background Remover Performance, Contract & Symmetrical UI (`CutoutMaskOperations.kt`, `AutoBgRemoverTool.kt`, `MainActivityStageAndBars.kt`, `MainActivityProjectAndShare.kt`)
+- Replaced the slow $O(W \times H \times r)$ nested dilation/erosion loops in `CutoutMaskOperations.kt` with the exact $O(W \times H)$ van Herk / Gil-Werman separable sliding-window algorithm (constant time regardless of radius `r`, eliminating Expand/Contract slider lag).
+- Replaced per-pixel floating-point contrast math with a 256-entry integer LUT.
+- Added dedicated Photoshop-style `Contract` (`0..25px`) slider alongside `Expand` (`0..25px`) mapping to `expandPx = expandVal - contractVal`, while keeping `Feather`, `Contrast`, and `Smooth`.
+- Removed the in-tool Undo & Redo buttons from `AutoBgRemoverTool.kt` and locked the main toolbar Undo/Redo buttons strictly to the active cutout session while `img_auto_bg` / `img_cutout` is open so pressing Undo/Redo never closes the tool.
+- Rebuilt `AutoBgRemoverTool.kt` with a symmetrical, full-width equal-weight layout matching `ThreeDShadowTool` and `GradientCropTool` (`Auto | Brush | Mask | Invert`, paired `Erase | Restore` sub-row when Brush is ON, equal-width `Subject | Box / Edges | Elements` mode pills inside a rounded card, and flat sliders below).
+
+## v75 — Auto BG Header Cleanup & Erase Color Boxy Pick-First Redesign (`AutoBgRemoverTool.kt`, `FiltersAndRemoveColorTools.kt`)
+- Removed the `Auto Background Remover` header / `Model: ...` badge from `AutoBgRemoverTool.kt` and aligned its button and mode-card colors to match `GradientCropTool.kt` (`#262628` / `#37363B` dark, `cardElevatedBg` / `borderColor` light).
+- Redesigned `buildRemoveColorToolUi` (`FiltersAndRemoveColorTools.kt`):
+  - No longer auto-erases default White on open; launches the live on-image eyedropper color picker immediately when opening an unconfigured layer.
+  - Replaced circular swatches with rounded boxy square chips (`dp(9)` corner radius) inside a `GradientCropTool`-matched card container.
+  - Wired the `+` rounded box button directly to on-canvas eyedropper picking (`isAddingNew = true`) with no extra color-picker popup dialog.
