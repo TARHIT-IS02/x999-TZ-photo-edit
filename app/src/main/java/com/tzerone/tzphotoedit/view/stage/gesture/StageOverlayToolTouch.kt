@@ -46,7 +46,7 @@ internal fun CanvasStageView.handlePerspectiveTouchImpl(event: MotionEvent, px: 
             } ?: -1
             if (activePerspectiveIndex >= 0) {
                 val dist = hypot((pts[activePerspectiveIndex].x - np.x) * sel.width, (pts[activePerspectiveIndex].y - np.y) * sel.height)
-                if (dist > max(64f / baseScale, 48f)) activePerspectiveIndex = -1
+                if (dist > max(72f / baseScale, 56f)) activePerspectiveIndex = -1
             }
         }
         MotionEvent.ACTION_MOVE -> {
@@ -59,24 +59,42 @@ internal fun CanvasStageView.handlePerspectiveTouchImpl(event: MotionEvent, px: 
                     LayerTransformMath.MAX_PERSPECTIVE_NORM_MIN,
                     LayerTransformMath.MAX_PERSPECTIVE_NORM_MAX
                 )
+                val lw = sel.width.coerceAtLeast(1f)
+                val lh = sel.height.coerceAtLeast(1f)
+                val hw = lw * 0.5f
+                val hh = lh * 0.5f
+                val srcPts = floatArrayOf(-hw, -hh, hw, -hh, hw, hh, -hw, hh)
+                val dstPts = FloatArray(8)
+                val testMat = android.graphics.Matrix()
+                val matVals = FloatArray(9)
+
                 val curPt = pts[activePerspectiveIndex]
                 fun tryQuad(tx: Float, ty: Float): List<DrawPoint>? {
                     val q = pts.toMutableList()
                     q[activePerspectiveIndex] = DrawPoint(tx, ty)
-                    return if (LayerTransformMath.isValidPerspectiveQuad(q, sel.width, sel.height)) q else null
+                    if (!LayerTransformMath.isValidPerspectiveQuad(q, lw, lh)) return null
+                    for (i in 0..3) {
+                        dstPts[i * 2] = (q[i].x - 0.5f) * lw
+                        dstPts[i * 2 + 1] = (q[i].y - 0.5f) * lh
+                    }
+                    testMat.reset()
+                    if (!testMat.setPolyToPoly(srcPts, 0, dstPts, 0, 4)) return null
+                    testMat.getValues(matVals)
+                    return if (LayerTransformMath.isSafePerspectiveMatrix(matVals, hw, hh)) q else null
                 }
-                // 1) Direct target if valid (zero latency, 1:1 tracking)
+
+                // 1) Direct target if both geometrically convex AND projectively safe for HWUI/Skia
                 var validPts: List<DrawPoint>? = tryQuad(clampedX, clampedY)
-                // 2) Smooth axis slide (lets corner glide cleanly along boundary when pushing straight up/down/left/right)
+                // 2) Smooth axis slide (lets corner glide cleanly along boundary when pushing past safe edge)
                 if (validPts == null) {
                     validPts = tryQuad(clampedX, curPt.y) ?: tryQuad(curPt.x, clampedY)
                 }
-                // 3) Binary-search closest valid point along the drag ray (never freezes mid-drag)
+                // 3) 12-step binary search to exact safe boundary along drag ray (never freezes or snaps flat)
                 if (validPts == null) {
                     var lo = 0f
                     var hi = 1f
                     var best: List<DrawPoint>? = null
-                    repeat(8) {
+                    repeat(12) {
                         val mid = (lo + hi) * 0.5f
                         val mx = curPt.x + (clampedX - curPt.x) * mid
                         val my = curPt.y + (clampedY - curPt.y) * mid

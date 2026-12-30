@@ -871,31 +871,12 @@ private fun showNumericAngleInputDialog(
     val density = context.resources.displayMetrics.density
     fun dp(v: Int): Int = (v * density).roundToInt()
 
-    val dialog = Dialog(context).apply {
-        requestWindowFeature(Window.FEATURE_NO_TITLE)
-    }
-    val card = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(18), dp(16), dp(18), dp(14))
-        background = GradientDrawable().apply {
-            setColor(ThemeManager.sheetBg(d))
-            cornerRadius = dp(16).toFloat()
-            setStroke(dp(1), ThemeManager.borderColor(d))
-        }
-    }
-    card.addView(TextView(context).apply {
-        text = "Angle (0° - 360°)"
-        textSize = 14f
-        typeface = Typeface.DEFAULT_BOLD
-        setTextColor(ThemeManager.textPrimary(d))
-        setPadding(0, 0, 0, dp(10))
-    })
     val input = EditText(context).apply {
         setText(currentDeg.toString())
         inputType = InputType.TYPE_CLASS_NUMBER
         textSize = 15f
         setTextColor(ThemeManager.textPrimary(d))
-        setPadding(dp(12), dp(10), dp(12), dp(10))
+        setPadding(dp(14), dp(11), dp(14), dp(11))
         background = GradientDrawable().apply {
             setColor(ThemeManager.cardElevatedBg(d))
             cornerRadius = dp(10).toFloat()
@@ -903,45 +884,34 @@ private fun showNumericAngleInputDialog(
         }
         selectAll()
     }
-    card.addView(input)
 
-    val btnRow = LinearLayout(context).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.END
-        setPadding(0, dp(14), 0, 0)
-    }
-    val btnCancel = TextView(context).apply {
-        text = "Cancel"
-        textSize = 13f
-        typeface = Typeface.DEFAULT_BOLD
-        setTextColor(ThemeManager.textSecondary(d))
-        setPadding(dp(14), dp(8), dp(14), dp(8))
-        setOnClickListener { dialog.dismiss() }
-    }
-    val btnOk = TextView(context).apply {
-        text = "Apply"
-        textSize = 13f
-        typeface = Typeface.DEFAULT_BOLD
-        setTextColor(Color.WHITE)
-        background = GradientDrawable().apply {
-            setColor(ThemeManager.accentPrimary(d))
-            cornerRadius = dp(8).toFloat()
-        }
-        setPadding(dp(16), dp(8), dp(16), dp(8))
-        setOnClickListener {
-            val parsed = input.text?.toString()?.trim()?.toIntOrNull()
-            if (parsed != null) {
-                onApply(((parsed % 360) + 360) % 360)
+    val scaffold = ThemeManager.buildUnifiedPopupScaffold(
+        context = context,
+        title = "Angle (0° - 360°)",
+        scrollableBody = false,
+        footerActions = listOf(
+            ThemeManager.PopupFooterAction("Cancel", ThemeManager.textSecondary(d)) { dlg ->
+                dlg.dismiss()
+            },
+            ThemeManager.PopupFooterAction("Apply", ThemeManager.accentBlue(d)) { dlg ->
+                val parsed = input.text?.toString()?.trim()?.toIntOrNull()
+                if (parsed != null) {
+                    onApply(((parsed % 360) + 360) % 360)
+                }
+                dlg.dismiss()
             }
-            dialog.dismiss()
+        )
+    ) { body, _ ->
+        val lp = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            topMargin = dp(4)
+            bottomMargin = dp(4)
         }
+        body.addView(input, lp)
     }
-    btnRow.addView(btnCancel)
-    btnRow.addView(btnOk)
-    card.addView(btnRow)
-    dialog.setContentView(card)
-    dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-    dialog.show()
+    scaffold.dialog.show()
 }
 
 private class BezierCurveEditorView(context: Context) : View(context) {

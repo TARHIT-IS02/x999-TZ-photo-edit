@@ -237,7 +237,7 @@ object LayerTransformMath {
                 is com.tzerone.tzphotoedit.model.ImageLayer -> layer.perspectivePoints
                 else -> emptyList()
             }
-            if (pts.size == 4) {
+            if (pts.size == 4 && isValidPerspectiveQuad(pts, layer.width, layer.height)) {
                 val lw = layer.width.coerceAtLeast(1f)
                 val lh = layer.height.coerceAtLeast(1f)
                 var pMinX = Float.MAX_VALUE
@@ -924,7 +924,7 @@ object LayerTransformMath {
             xs[i] = (px - 0.5f) * w
             ys[i] = (py - 0.5f) * h
         }
-        val minCross = (w * h * 0.004f).coerceAtLeast(4f)
+        val minCross = (w * h * 0.008f).coerceAtLeast(16f)
         for (i in 0..3) {
             val a = i
             val b = (i + 1) % 4
@@ -938,7 +938,7 @@ object LayerTransformMath {
             if (!cross.isFinite() || cross < minCross) return false
         }
         // Check minimum edge lengths to prevent pinch singularity
-        val minEdge = minOf(w, h) * 0.02f
+        val minEdge = minOf(w, h) * 0.04f
         val minEdgeSq = minEdge * minEdge
         for (i in 0..3) {
             val next = (i + 1) % 4
@@ -970,7 +970,7 @@ object LayerTransformMath {
         // perspective tilts never snap flat.
         val maxAbsW = maxOf(abs(w0), abs(w1), abs(w2), abs(w3))
         if (!maxAbsW.isFinite() || maxAbsW < 1e-6f) return false
-        val relMin = 0.005f * maxAbsW
+        val relMin = 0.03f * maxAbsW
         val allPos = w0 > relMin && w1 > relMin && w2 > relMin && w3 > relMin
         val allNeg = w0 < -relMin && w1 < -relMin && w2 < -relMin && w3 < -relMin
         return allPos || allNeg

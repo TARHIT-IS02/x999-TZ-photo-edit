@@ -675,3 +675,16 @@
 - **Gradient Crop (`GradientCropTool.kt`)**: Kept ONLY the direction preset buttons inside the boxy `Direction` card; moved both the `Angle` slider and the circular `LightAngleDialView` dial outside into the flat `linearSlidersBox` below it (matching `RealisticShadowTool`).
 - **Perspective Matrix (`LayerTransformMath.kt`)**: Fixed false-positive `isSafePerspectiveMatrix` by switching from an arbitrary absolute `w > 0.08f` threshold to a projective scale-invariant check (`min(|w|) / max(|w|) > 0.005f` with consistent sign). Relaxed overly strict `minCross` (`0.004f`) and `minEdge` (`0.02f`) thresholds and expanded normalized drag bounds to `[-2.0f, 3.0f]`.
 - **Perspective Touch (`StageOverlayToolTouch.kt`)**: Replaced hard-reject drop on invalid quads with smooth axis-sliding + 8-step binary-search ray clamping so corners glide cleanly along convex boundaries without freezing or snapping flat.
+
+## v71 — Standard Wide Angle Popup Dialog (`GradientCropTool.kt`)
+- Widened `showNumericAngleInputDialog` to `86%` screen width with header/body/action dividers matching the app's standard `Close Tab` popup dialog.
+- Replaced the solid bright-blue `Apply` pill button with a clean flat text-only `Apply` action colored in `ThemeManager.accentBlue(d)` beside flat `Cancel`.
+
+## v72 — Unified Popup Scaffold for Angle Dialog (`GradientCropTool.kt`)
+- Switched `showNumericAngleInputDialog` from a hand-rolled `Dialog` to `ThemeManager.buildUnifiedPopupScaffold(...)` so its width (`maxWidthDp = 372`), header/footer heights, dividers, backdrop dim, animations, and flat button row match `Close Tab` and all other unified popups identically.
+- Kept flat text-only `Cancel` (`ThemeManager.textSecondary(d)`) and flat blue text-only `Apply` (`ThemeManager.accentBlue(d)`).
+
+## v73 — Permanent Perspective Bug Fix (`LayerTransformMath.kt`, `StageOverlayToolTouch.kt`, `SelectionAndHandleOverlays.kt`)
+- Tightened `isValidPerspectiveQuad` (`minCross = 0.008 * w * h`, `minEdge = 0.04 * min(w, h)`) and `isSafePerspectiveMatrix` (`relMin = 0.03 * maxAbsW`) to prevent Skia/HWUI near-singular projective vanishing-line black triangle artifacts.
+- Unified drag validation in `handlePerspectiveTouchImpl`: every candidate corner now checks **both** `isValidPerspectiveQuad` and the actual `Matrix.setPolyToPoly` + `isSafePerspectiveMatrix` check before updating, with axis-slide fallback and 12-step binary-search ray clamping so the blue wireframe can never disconnect from the rendered shape, snap flat, or freeze.
+- Guarded `computeLayerLocalVisualBounds` and `SelectionAndHandleOverlays` with `isValidPerspectiveQuad` so the selection bounding box always matches the rendered shape (eliminating the giant stretched selection box seen after exiting Perspective).

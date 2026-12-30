@@ -117,7 +117,7 @@ internal fun StageOverlayRenderer.drawSelectionOverlayImpl(
         is ImageLayer -> if (layer.perspectiveEnabled && layer.perspectivePoints.size == 4) layer.perspectivePoints else null
         else -> null
     }
-    if (perspPts != null) {
+    if (perspPts != null && com.tzerone.tzphotoedit.engine.LayerTransformMath.isValidPerspectiveQuad(perspPts, layer.width, layer.height)) {
         val lw = layer.width.coerceAtLeast(1f)
         val lh = layer.height.coerceAtLeast(1f)
         var pMinX = Float.MAX_VALUE
