@@ -198,11 +198,13 @@ internal fun ToolPanelHost.buildThreeDRotateToolUi(body: LinearLayout, sel: Canv
     }
     buildPopupShell(
         body = body,
+        centerVertically = true,
         onReset = {
             updateTargetLayersLive { it.copyBase(rotX = 0f, rotY = 0f, rotation = 0f) }
             refreshActiveTool()
         }
     ) { left ->
+        left.setPadding(left.paddingLeft, dp(2), left.paddingRight, dp(2))
         addTzPhotoEditSlider(left, "x axis", -360, 360, l.rotX.roundToInt(), { "${it}°" }, valueTransform = snapDeg) { v ->
             updateTargetLayersLive { it.copyBase(rotX = v.toFloat()) }
         }

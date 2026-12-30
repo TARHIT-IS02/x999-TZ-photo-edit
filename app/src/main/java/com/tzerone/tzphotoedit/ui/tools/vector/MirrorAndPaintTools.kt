@@ -586,12 +586,8 @@ private fun ToolPanelHost.buildVectorDrawToolUi(
             fun syncSmoothingChips(activeVal: Int) {
                 presetViews.forEach { (preset, tv) ->
                     val active = preset == activeVal
-                    tv.setTextColor(if (active) Color.WHITE else txtSec)
-                    tv.background = GradientDrawable().apply {
-                        cornerRadius = dp(7).toFloat()
-                        setColor(if (active) accentPaint else panelSecBg)
-                        setStroke(dp(1), if (active) accentPaint else borderCol)
-                    }
+                    tv.setTextColor(ThemeManager.pillTextColor(d, active))
+                    tv.background = ThemeManager.pillDrawable(context, d, active = active, radiusDp = 10)
                 }
             }
             smoothingCtrl = addTzPhotoEditSlider(
@@ -613,31 +609,52 @@ private fun ToolPanelHost.buildVectorDrawToolUi(
                 }
                 showLiveBrushPreview("$modeLabel $v%")
             }
+            val fidelityHintLabels = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(2); bottomMargin = dp(3) }
+            }
+            fidelityHintLabels.addView(TextView(context).apply {
+                text = "Accurate"
+                textSize = 10.5f
+                setTextColor(txtSec)
+                includeFontPadding = false
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            fidelityHintLabels.addView(TextView(context).apply {
+                text = "Smooth"
+                textSize = 10.5f
+                setTextColor(txtSec)
+                includeFontPadding = false
+                gravity = Gravity.END
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            left.addView(fidelityHintLabels)
+
+            val smoothingPresets = listOf(0, 35, 70, 100)
             val fidelityHintRow = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = dp(2); bottomMargin = dp(4) }
+                ).apply { bottomMargin = dp(6) }
             }
-            fidelityHintRow.addView(TextView(context).apply {
-                text = "Accurate"
-                textSize = 10f
-                setTextColor(txtSec)
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            })
-            listOf(0, 35, 70, 100).forEach { preset ->
+            smoothingPresets.forEachIndexed { idx, preset ->
                 val chip = TextView(context).apply {
                     text = "$preset%"
-                    textSize = 10f
+                    textSize = 12f
                     typeface = Typeface.DEFAULT_BOLD
                     gravity = Gravity.CENTER
-                    setPadding(dp(8), dp(4), dp(8), dp(4))
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply { marginStart = dp(4) }
+                    isSingleLine = true
+                    includeFontPadding = false
+                    minimumHeight = dp(38)
+                    layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply {
+                        if (idx < smoothingPresets.lastIndex) marginEnd = dp(6)
+                    }
                     setOnClickListener {
                         canvasStage.vectorPaintSmoothing = preset
                         smoothingCtrl?.setValue?.invoke(preset)
@@ -647,13 +664,6 @@ private fun ToolPanelHost.buildVectorDrawToolUi(
                 presetViews.add(preset to chip)
                 fidelityHintRow.addView(chip)
             }
-            fidelityHintRow.addView(TextView(context).apply {
-                text = "Smooth"
-                textSize = 10f
-                setTextColor(txtSec)
-                gravity = Gravity.END
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            })
             syncSmoothingChips(canvasStage.vectorPaintSmoothing)
             left.addView(fidelityHintRow)
 

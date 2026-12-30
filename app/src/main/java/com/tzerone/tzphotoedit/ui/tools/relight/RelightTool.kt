@@ -548,11 +548,13 @@ internal fun ToolPanelHost.buildRelightToolUi(body: LinearLayout, sel: CanvasLay
             )
         }
 
+        content.addView(lightDetailCard)
+
         val posLabel = makeSectionLabel("Position", bottomDp = 2)
-        lightDetailCard.addView(posLabel)
+        content.addView(posLabel)
 
         val posXCtrl: SliderControl = addTzPhotoEditSlider(
-            lightDetailCard,
+            content,
             "left / right",
             -100,
             100,
@@ -568,7 +570,7 @@ internal fun ToolPanelHost.buildRelightToolUi(body: LinearLayout, sel: CanvasLay
             updateSelectedLight { it.copy(posX = v) }
         }
         val posYCtrl: SliderControl = addTzPhotoEditSlider(
-            lightDetailCard,
+            content,
             "low / high",
             -100,
             100,
@@ -584,7 +586,7 @@ internal fun ToolPanelHost.buildRelightToolUi(body: LinearLayout, sel: CanvasLay
             updateSelectedLight { it.copy(posY = v) }
         }
         val distCtrl: SliderControl = addTzPhotoEditSlider(
-            lightDetailCard,
+            content,
             "close / far",
             0,
             100,
@@ -600,7 +602,7 @@ internal fun ToolPanelHost.buildRelightToolUi(body: LinearLayout, sel: CanvasLay
             updateSelectedLight { it.copy(distance = v) }
         }
         val intCtrl: SliderControl = addTzPhotoEditSlider(
-            lightDetailCard,
+            content,
             "intensity",
             0,
             100,
@@ -610,7 +612,7 @@ internal fun ToolPanelHost.buildRelightToolUi(body: LinearLayout, sel: CanvasLay
             updateSelectedLight { it.copy(intensity = v) }
         }
         val diffCtrl: SliderControl = addTzPhotoEditSlider(
-            lightDetailCard,
+            content,
             "diffusion",
             0,
             100,
@@ -619,13 +621,13 @@ internal fun ToolPanelHost.buildRelightToolUi(body: LinearLayout, sel: CanvasLay
         ) { v ->
             updateSelectedLight { it.copy(diffusion = v) }
         }
-        content.addView(lightDetailCard)
 
-        // Card 3: Global Scene Balance (Original Lighting + Master Opacity)
-        val sceneCard = makeRoundedCard(topMarginDp = 2, bottomMarginDp = 6)
-        sceneCard.addView(makeSectionLabel("Scene Balance", bottomDp = 2))
+        // Global Scene Balance (flat layout — no extra boxy card around sliders)
+        content.addView(makeSectionLabel("Scene Balance", bottomDp = 2).apply {
+            setPadding(dp(2), dp(8), 0, dp(2))
+        })
         val origLightCtrl: SliderControl = addTzPhotoEditSlider(
-            sceneCard,
+            content,
             "original lighting",
             0,
             100,
@@ -635,7 +637,7 @@ internal fun ToolPanelHost.buildRelightToolUi(body: LinearLayout, sel: CanvasLay
             updateRelightLocal { it.copy(enabled = true, originalLighting = v) }
         }
         val opCtrl: SliderControl = addTzPhotoEditSlider(
-            sceneCard,
+            content,
             "opacity",
             0,
             100,
@@ -644,7 +646,6 @@ internal fun ToolPanelHost.buildRelightToolUi(body: LinearLayout, sel: CanvasLay
         ) { v ->
             updateRelightLocal { it.copy(enabled = true, opacity = v) }
         }
-        content.addView(sceneCard)
 
         syncRelightUi = {
             val cur = currentRelight()

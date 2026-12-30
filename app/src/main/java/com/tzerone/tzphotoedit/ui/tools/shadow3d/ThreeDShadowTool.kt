@@ -231,50 +231,36 @@ internal fun ToolPanelHost.buildThreeDShadowToolUi(body: LinearLayout, sel: Canv
         content.addView(presetRow)
 
         val darkCards = isDark()
-        fun makeSectionCard(title: String): LinearLayout {
-            val card = LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                background = GradientDrawable().apply {
-                    setColor(ThemeManager.panelSecondaryBg(darkCards))
-                    cornerRadius = dp(14).toFloat()
-                    setStroke(dp(1), ThemeManager.borderColor(darkCards))
-                }
-                setPadding(dp(12), dp(10), dp(12), dp(10))
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { setMargins(0, dp(4), 0, dp(6)) }
-            }
-            card.addView(TextView(context).apply {
+        fun addSectionHeading(title: String, topDp: Int = 8) {
+            content.addView(TextView(context).apply {
                 text = title
-                textSize = 13f
+                textSize = 12.5f
                 typeface = Typeface.DEFAULT_BOLD
-                setTextColor(ThemeManager.textPrimary(darkCards))
-                setPadding(dp(2), dp(2), 0, dp(6))
+                setTextColor(ThemeManager.textSecondary(darkCards))
+                includeFontPadding = false
+                setPadding(dp(2), dp(topDp), dp(2), dp(4))
             })
-            content.addView(card)
-            return card
         }
 
-        val shapeCard = makeSectionCard("Shape & Depth")
-        addTzPhotoEditSlider(shapeCard, "opacity", 0, 100, tdSh.opacity.coerceIn(0, 100), { "$it%" }) { v ->
+        addSectionHeading("Shape & Depth", topDp = 4)
+        addTzPhotoEditSlider(content, "opacity", 0, 100, tdSh.opacity.coerceIn(0, 100), { "$it%" }) { v ->
             updateThreeDShadowLocal { it.copy(enabled = true, opacity = v) }
         }
-        shapeCard.addView(floorSizeBox)
-        addTzPhotoEditSlider(shapeCard, "stretch", 15, 350, tdSh.stretch.coerceIn(15, 350), { "$it%" }) { v ->
+        content.addView(floorSizeBox)
+        addTzPhotoEditSlider(content, "stretch", 15, 350, tdSh.stretch.coerceIn(15, 350), { "$it%" }) { v ->
             updateThreeDShadowLocal { it.copy(enabled = true, stretch = v) }
         }
-        addTzPhotoEditSlider(shapeCard, "expand", 0, 200, tdSh.expand.coerceIn(0, 200), { "$it%" }) { v ->
+        addTzPhotoEditSlider(content, "expand", 0, 200, tdSh.expand.coerceIn(0, 200), { "$it%" }) { v ->
             updateThreeDShadowLocal { it.copy(enabled = true, expand = v) }
         }
-        addTzPhotoEditSlider(shapeCard, "hardness", 0, 100, tdSh.hardness.coerceIn(0, 100), { "$it%" }) { v ->
+        addTzPhotoEditSlider(content, "hardness", 0, 100, tdSh.hardness.coerceIn(0, 100), { "$it%" }) { v ->
             updateThreeDShadowLocal { it.copy(enabled = true, hardness = v) }
         }
-        addTzPhotoEditSlider(shapeCard, "blur radius", 0, 100, tdSh.blur.roundToInt().coerceIn(0, 100), { "$it" }) { v ->
+        addTzPhotoEditSlider(content, "blur radius", 0, 100, tdSh.blur.roundToInt().coerceIn(0, 100), { "$it" }) { v ->
             updateThreeDShadowLocal { it.copy(enabled = true, blur = v.toFloat()) }
         }
 
-        val offsetCard = makeSectionCard("Angle & Offset")
+        addSectionHeading("Angle & Offset", topDp = 8)
         val initPolar = ShadowPolarMath.toPolar(tdSh.offsetX, tdSh.offsetY)
         var curAngle = tdSh.shadowAngle.roundToInt().coerceIn(0, 360)
         var curDist = initPolar.distancePx
@@ -285,11 +271,11 @@ internal fun ToolPanelHost.buildThreeDShadowToolUi(body: LinearLayout, sel: Canv
         lateinit var oxCtrl: SliderControl
         lateinit var oyCtrl: SliderControl
 
-        angleCtrl = addTzPhotoEditSlider(offsetCard, "angle", 0, 360, curAngle, { "${it}°" }) { ang ->
+        angleCtrl = addTzPhotoEditSlider(content, "angle", 0, 360, curAngle, { "${it}°" }) { ang ->
             curAngle = ang
             updateThreeDShadowLocal { it.copy(enabled = true, shadowAngle = ang.toFloat()) }
         }
-        distCtrl = addTzPhotoEditSlider(offsetCard, "distance", 0, 700, curDist.roundToInt().coerceIn(0, 700), { "${it}px" }) { d ->
+        distCtrl = addTzPhotoEditSlider(content, "distance", 0, 700, curDist.roundToInt().coerceIn(0, 700), { "${it}px" }) { d ->
             curDist = d.toFloat()
             val cart = ShadowPolarMath.fromPolar(curAngle, curDist)
             curOx = cart.offsetX.coerceIn(-500f, 500f)
@@ -298,14 +284,14 @@ internal fun ToolPanelHost.buildThreeDShadowToolUi(body: LinearLayout, sel: Canv
             oyCtrl.setValue(curOy.roundToInt())
             updateThreeDShadowLocal { it.copy(enabled = true, offsetX = curOx, offsetY = curOy) }
         }
-        oxCtrl = addTzPhotoEditSlider(offsetCard, "horizontal offset", -500, 500, tdSh.offsetX.roundToInt().coerceIn(-500, 500), { "${it}px" }) { v ->
+        oxCtrl = addTzPhotoEditSlider(content, "horizontal offset", -500, 500, tdSh.offsetX.roundToInt().coerceIn(-500, 500), { "${it}px" }) { v ->
             curOx = v.toFloat()
             val polar = ShadowPolarMath.toPolar(curOx, curOy)
             curDist = polar.distancePx
             distCtrl.setValue(curDist.roundToInt().coerceIn(0, 700))
             updateThreeDShadowLocal { it.copy(enabled = true, offsetX = curOx) }
         }
-        oyCtrl = addTzPhotoEditSlider(offsetCard, "vertical offset", -500, 500, tdSh.offsetY.roundToInt().coerceIn(-500, 500), { "${it}px" }) { v ->
+        oyCtrl = addTzPhotoEditSlider(content, "vertical offset", -500, 500, tdSh.offsetY.roundToInt().coerceIn(-500, 500), { "${it}px" }) { v ->
             curOy = v.toFloat()
             val polar = ShadowPolarMath.toPolar(curOx, curOy)
             curDist = polar.distancePx

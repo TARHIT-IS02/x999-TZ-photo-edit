@@ -64,7 +64,7 @@ internal fun ToolPanelHost.buildLayerBlendToolUi(body: LinearLayout, sel: Canvas
 
     buildPopupShell(
         body = body,
-        centerVertically = false,
+        centerVertically = true,
         onReset = {
             val cur = getTargetLayers().firstOrNull() ?: getSelectedLayer()
             val alreadyDefault = cur != null && cur.blendMode == LayerBlendMode.NORMAL && cur.opacity == 100
@@ -79,18 +79,19 @@ internal fun ToolPanelHost.buildLayerBlendToolUi(body: LinearLayout, sel: Canvas
         val d = isDark()
 
         // Blend Mode on TOP (flat original layout, compact icon-left + text-right buttons)
+        left.setPadding(left.paddingLeft, dp(2), left.paddingRight, dp(2))
         left.addView(TextView(context).apply {
             text = "Blend Mode"
-            textSize = 12.5f
+            textSize = 12f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(ThemeManager.textSecondary(d))
             includeFontPadding = false
-            setPadding(dp(2), dp(2), dp(2), dp(4))
+            setPadding(dp(2), 0, dp(2), dp(2))
         })
         val hs = HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
-            setPadding(0, dp(4), 0, dp(8))
+            setPadding(0, dp(2), 0, dp(4))
         }
         blendScrollRef = hs
         bindScrollMemory("layer_blend_modes", hs)
@@ -129,22 +130,22 @@ internal fun ToolPanelHost.buildLayerBlendToolUi(body: LinearLayout, sel: Canvas
                 gravity = Gravity.CENTER
                 isClickable = true
                 isFocusable = true
-                setPadding(dp(10), 0, dp(10), 0)
+                setPadding(dp(9), 0, dp(9), 0)
                 addView(ImageView(context).apply {
-                    layoutParams = LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(6) }
+                    layoutParams = LinearLayout.LayoutParams(dp(15), dp(15)).apply { marginEnd = dp(5) }
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     setImageResource(blendModeIcon(bm))
                 })
                 addView(TextView(context).apply {
                     text = bm.label
-                    textSize = 11.5f
+                    textSize = 11.2f
                     isSingleLine = true
                     includeFontPadding = false
                     gravity = Gravity.CENTER_VERTICAL
                 })
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
-                    dp(34)
+                    dp(32)
                 ).apply {
                     if (idx < allBlends.lastIndex) marginEnd = dp(6)
                 }

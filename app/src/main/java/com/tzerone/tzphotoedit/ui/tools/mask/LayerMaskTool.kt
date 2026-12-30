@@ -221,27 +221,22 @@ internal fun ToolPanelHost.buildLayerMaskToolUi(toolId: String, body: LinearLayo
         }
         val darkCards = isDark()
         fun makeMaskSectionCard(title: String): LinearLayout {
-            val card = LinearLayout(context).apply {
+            val section = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                background = GradientDrawable().apply {
-                    setColor(ThemeManager.panelSecondaryBg(darkCards))
-                    cornerRadius = dp(14).toFloat()
-                    setStroke(dp(1), ThemeManager.borderColor(darkCards))
-                }
-                setPadding(dp(12), dp(10), dp(12), dp(10))
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { setMargins(0, dp(4), 0, dp(6)) }
+                ).apply { setMargins(0, dp(6), 0, dp(2)) }
             }
-            card.addView(TextView(context).apply {
+            section.addView(TextView(context).apply {
                 text = title
-                textSize = 13f
+                textSize = 12.5f
                 typeface = Typeface.DEFAULT_BOLD
-                setTextColor(ThemeManager.textPrimary(darkCards))
-                setPadding(dp(2), dp(2), 0, dp(6))
+                setTextColor(ThemeManager.textSecondary(darkCards))
+                includeFontPadding = false
+                setPadding(dp(2), dp(2), dp(2), dp(4))
             })
-            return card
+            return section
         }
 
         val slidersBox = LinearLayout(context).apply {

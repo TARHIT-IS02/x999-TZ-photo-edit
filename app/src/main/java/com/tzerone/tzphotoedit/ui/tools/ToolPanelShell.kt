@@ -184,16 +184,16 @@ internal class ConditionalScrollView(
                 contentH += ch + (lp?.topMargin ?: 0) + (lp?.bottomMargin ?: 0)
             }
         }
-        val overflow = contentH > h + 2
+        // Hysteresis prevents rapid oscillation/flicker when content height hovers near container height
+        val overflow = if (canScrollVerticallyNow) contentH > h - 6 else contentH > h + 6
         val desiredGravity = if (overflow) Gravity.TOP else if (preferCenter) Gravity.CENTER_VERTICAL else Gravity.TOP
-        if (child.gravity != desiredGravity) {
+        if (child.gravity != desiredGravity && !isInLayout) {
             child.gravity = desiredGravity
         }
         if (overflow != canScrollVerticallyNow) {
             canScrollVerticallyNow = overflow
-            isVerticalScrollBarEnabled = overflow
             overScrollMode = if (overflow) View.OVER_SCROLL_IF_CONTENT_SCROLLS else View.OVER_SCROLL_NEVER
-            if (!overflow && scrollY != 0) scrollTo(0, 0)
+            if (!overflow && scrollY != 0 && !isInLayout) scrollTo(0, 0)
         }
     }
 }

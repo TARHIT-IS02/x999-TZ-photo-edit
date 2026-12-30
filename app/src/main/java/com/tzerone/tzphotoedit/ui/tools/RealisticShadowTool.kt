@@ -425,8 +425,25 @@ internal fun ToolPanelHost.buildRealisticShadowToolUi(body: LinearLayout, sel: C
         presetCard.addView(presetScroll)
         manualBox.addView(presetCard)
 
-        // 2. Direction Section Card (Dial + Angle Slider)
-        val dirCard = makeSectionCard("Direction")
+        // 2. Direction Section (flat layout — no extra boxy card around slider)
+        val dirCard = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(4)
+                bottomMargin = dp(4)
+            }
+            addView(TextView(context).apply {
+                text = "Direction"
+                textSize = 12.5f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(ThemeManager.textSecondary(d))
+                includeFontPadding = false
+                setPadding(dp(2), 0, dp(2), dp(4))
+            })
+        }
         val dialStack = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -490,8 +507,25 @@ internal fun ToolPanelHost.buildRealisticShadowToolUi(body: LinearLayout, sel: C
         dirCard.addView(dialStack)
         manualBox.addView(dirCard)
 
-        // 3. Falloff Section Card
-        val falloffCard = makeSectionCard("Falloff")
+        // 3. Falloff Section (flat layout — no extra boxy card around sliders)
+        val falloffCard = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(6)
+                bottomMargin = dp(2)
+            }
+            addView(TextView(context).apply {
+                text = "Falloff"
+                textSize = 12.5f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(ThemeManager.textSecondary(d))
+                includeFontPadding = false
+                setPadding(dp(2), 0, dp(2), dp(2))
+            })
+        }
         intensityCtrl = addResettableShadowSlider(falloffCard, "Intensity", 0, 100, initialRs.intensity.coerceIn(0, 100), def.intensity, { "$it%" }) { v ->
             updateRealisticShadow { it.copy(enabled = true, mode = RealisticShadowMode.MANUAL, preset = RealisticShadowPreset.CUSTOM, intensity = v) }
             canvasStage.toolMode = CanvasStageView.StageToolMode.REALISTIC_SHADOW
@@ -509,8 +543,25 @@ internal fun ToolPanelHost.buildRealisticShadowToolUi(body: LinearLayout, sel: C
         }
         manualBox.addView(falloffCard)
 
-        // 4. Depth & Ground Section Card
-        val depthCard = makeSectionCard("Depth & Ground")
+        // 4. Depth & Ground Section (flat layout — no extra boxy card around sliders)
+        val depthCard = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(6)
+                bottomMargin = dp(4)
+            }
+            addView(TextView(context).apply {
+                text = "Depth & Ground"
+                textSize = 12.5f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(ThemeManager.textSecondary(d))
+                includeFontPadding = false
+                setPadding(dp(2), 0, dp(2), dp(2))
+            })
+        }
         elevationCtrl = addResettableShadowSlider(depthCard, "Distance", 0, 100, initialRs.elevation.coerceIn(0, 100), def.elevation, { "$it%" }) { v ->
             updateRealisticShadow { it.copy(enabled = true, mode = RealisticShadowMode.MANUAL, preset = RealisticShadowPreset.CUSTOM, elevation = v) }
             canvasStage.toolMode = CanvasStageView.StageToolMode.REALISTIC_SHADOW

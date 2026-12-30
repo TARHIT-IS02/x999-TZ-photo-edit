@@ -652,3 +652,13 @@
   - Restored clean flat layout (removed extra wrapper cards) in **Blend Mode**, keeping compact horizontal `34dp` icon-left + text-right Blend Mode buttons on top and the Opacity slider directly below.
 - **`ToolPanelShell.kt`, `RealisticShadowTool.kt`, `GradientCropTool.kt`**:
   - Standardized all `LightAngleDialView` controls to place the **full-width angle slider on top** and the **circular angle dial horizontally centered below**.
+
+## v67 — Flat Slider Layouts, Default-Size Paint Smoothing Buttons, 3D Rotate Scroll Fix & Zero-Scroll Blend Mode
+- **Relight (`RelightTool.kt`)**: Kept the `Lights` manager card and `Light N Controls` card (Color + Kelvin dropdown) up to before `Position`; removed boxy wrappers around `Position` and `Scene Balance` sliders so they render flat.
+- **3D Shadow (`ThreeDShadowTool.kt`)**: Removed boxy wrapper cards around `Shape & Depth` and `Angle & Offset` sliders while preserving clean flat section headings.
+- **Mask (`LayerMaskTool.kt`)**: Removed boxy card wrappers around `Directional Edges` and `Size & Position` sliders while preserving `All Sides` / `Directional` tabs and action buttons.
+- **Realistic Shadow (`RealisticShadowTool.kt`)**: Removed boxy card wrappers around `Direction`, `Falloff`, and `Depth & Ground` slider sections while keeping `Auto Shadow`, `Presets`, and `Color & Blend` cards.
+- **Shape Paint (`MirrorAndPaintTools.kt`)**: Upgraded smoothing preset buttons (`0%`, `35%`, `70%`, `100%`) to full-width equal-weight `38dp` buttons with `ThemeManager.pillDrawable(..., radiusDp = 10)` and placed `Accurate`/`Smooth` hints cleanly above.
+- **3D Rotate Scroll Flicker Fix (`ToolPanelShell.kt`, `RotateAndRadiusTools.kt`)**: Added hysteresis deadband and `isInLayout` guards in `ConditionalScrollView`, removed scrollbar-toggle thrashing, and stabilized `3D Rotate` vertical padding/centering.
+- **Blend Mode (`BlurBlendAndGradingTools.kt`)**: Compacted header/scroll padding and `32dp` pill height with `centerVertically = true` so Blend Mode + Opacity fit cleanly with zero vertical scrolling.
+- **Settings Popup**: Untouched as requested.
