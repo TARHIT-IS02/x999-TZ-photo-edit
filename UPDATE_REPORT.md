@@ -666,3 +666,7 @@
 ## v68 — Mask-Style Flat Sliders for Gradient Crop & Standard Sliders (No Per-Slider Reset) for Realistic Shadow
 - **Gradient Crop (`GradientCropTool.kt`)**: Kept boxy cards for `Fade Mode`, `Presets`, `Direction & Angle` (direction buttons + dial), and `Transition Curve`; removed boxy card wrappers from `start/end/feather` sliders, `Radial Settings`, `Edges Fade`, and `Opacity & Finish` to match `LayerMaskTool`'s clean flat layout and spacing.
 - **Realistic Shadow (`RealisticShadowTool.kt`)**: Removed per-slider Reset buttons by replacing all `addResettableShadowSlider` calls with standard `addTzPhotoEditSlider` (`-`/`+` controls + symmetrical spacing matching `LayerMaskTool`). Removed the unused helper and unused `ImageButton`/`SeekBar` imports.
+
+## v69 — Build Fix (`RealisticShadowTool.kt` Dead Helper Cleanup)
+- Removed the leftover dead `private fun ToolPanelHost.addTzPhotoEditSlider(...)` helper block (lines 775–935) from `RealisticShadowTool.kt` that had caused `Unresolved reference 'SeekBar'` and `'ImageButton'` compile errors in GitHub Actions build log `#5`.
+- Passed full-project delimiter verification and static import/`dp(<float>)` audit across all Kotlin source files.
