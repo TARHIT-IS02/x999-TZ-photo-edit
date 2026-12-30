@@ -152,7 +152,7 @@ internal fun ToolPanelHost.buildRemoveColorToolUi(body: LinearLayout, sel: Canva
             val seedCol = currentTargets(cur).getOrNull(selectedSlot) ?: cur.removeColorTarget
             pendingAddMode = isAddingNew
             canvasPicking = true
-            pickingBanner.visibility = View.VISIBLE
+            pickingBanner.visibility = View.GONE
             updatePickLiveDot(seedCol)
             tvPickStatus.text = if (isAddingNew) {
                 "Drag on image to add erase color"
@@ -409,7 +409,7 @@ internal fun ToolPanelHost.buildRemoveColorToolUi(body: LinearLayout, sel: Canva
             addView(tvPickStatus)
             addView(btnCancelPick)
         }
-        swatchCard.addView(pickingBanner)
+        // pickingBanner removed per user request
 
         val hsSwatches = HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
@@ -445,7 +445,7 @@ internal fun ToolPanelHost.buildRemoveColorToolUi(body: LinearLayout, sel: Canva
         canvasStage.onEyedropperColor = { picked ->
             if (canvasPicking) {
                 updatePickLiveDot(picked)
-                tvPickStatus.text = "${PixelLoupeDrawer.formatHexRgb(picked)}  •  Release to erase"
+                // Keep layout fixed — no expanding banner during color pick
             }
         }
         canvasStage.onEyedropperCommit = { picked ->

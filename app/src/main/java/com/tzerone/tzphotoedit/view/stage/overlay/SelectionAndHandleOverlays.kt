@@ -263,20 +263,14 @@ internal fun StageOverlayRenderer.drawSelectionOverlayImpl(
         radialArrowPaint.strokeWidth = 1.8f * invScale
         radialArrowPaint.color = if (activeRadialWidget == RadialWidgetHit.INSTANCES) Color.WHITE else radialWidgetActiveFillPaint.color
 
-        // 1. Instances widget (right side vertical track + sliding circle with up/down arrows)
+        // 1. Instances widget (clean natural white circle offset outward — no track line, no blue highlight, no outline)
         val ix = wp.instancesX + RadialRepeatMath.INSTANCES_OFFSET_BASE * invScale
         val iy = wp.instancesY
-        val trackHalf = (wp.radius * 0.65f).coerceIn(38f, 110f)
-        radialGapPaint.strokeWidth = 1.4f * invScale
-        tempRadialDash2[0] = 4f * invScale
-        tempRadialDash2[1] = 4f * invScale
-        radialGapPaint.pathEffect = DashPathEffect(tempRadialDash2, 0f)
-        canvas.drawLine(ix, wp.cy - trackHalf, ix, wp.cy + trackHalf, radialGapPaint)
-        val ir = 13f * invScale * if (activeRadialWidget == RadialWidgetHit.INSTANCES) 1.15f else 1f
-        canvas.drawCircle(ix, iy, ir, if (activeRadialWidget == RadialWidgetHit.INSTANCES) radialWidgetActiveFillPaint else radialWidgetFillPaint)
-        canvas.drawCircle(ix, iy, ir, radialWidgetStrokePaint)
-        val ah = 5.5f * invScale
-        val aw = 3.2f * invScale
+        val ir = 13f * invScale
+        canvas.drawCircle(ix, iy, ir, radialWidgetFillPaint)
+        radialArrowPaint.color = Color.parseColor("#334155")
+        val ah = 5.2f * invScale
+        val aw = 3.0f * invScale
         canvas.drawLine(ix, iy - ah, ix, iy + ah, radialArrowPaint)
         canvas.drawLine(ix - aw, iy - ah + aw, ix, iy - ah, radialArrowPaint)
         canvas.drawLine(ix + aw, iy - ah + aw, ix, iy - ah, radialArrowPaint)

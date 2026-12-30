@@ -207,15 +207,6 @@ internal fun ToolPanelHost.buildThreeDTransformToolUi(body: LinearLayout, sel: C
             }
         )
 
-        if (refLayer is ImageLayer) {
-            addPillButtonRow(
-                content,
-                listOf(
-                    "3D Rotate" to { openTool("3d_rotate", "3D Rotate") },
-                    "3D Shadow" to { openTool("img_3d_shadow", "3D Shadow") }
-                )
-            )
-        }
     }
     return true
 }

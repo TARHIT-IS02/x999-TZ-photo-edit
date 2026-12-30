@@ -702,3 +702,20 @@
   - No longer auto-erases default White on open; launches the live on-image eyedropper color picker immediately when opening an unconfigured layer.
   - Replaced circular swatches with rounded boxy square chips (`dp(9)` corner radius) inside a `GradientCropTool`-matched card container.
   - Wired the `+` rounded box button directly to on-canvas eyedropper picking (`isAddingNew = true`) with no extra color-picker popup dialog.
+
+## v76 — Smooth Async Cutout Sliders, Contrast Removed, Symmetrical Action Card & Erase Color Banner Removed (`StageCutoutSession.kt`, `AutoBgRemoverTool.kt`, `FiltersAndRemoveColorTools.kt`)
+- Moved `updateCutoutModifiersImpl` onto a single-thread latest-wins coalescing background executor (`cutoutModifierExec` + `cutoutModifierGen`) so dragging `Expand`, `Contract`, `Feather`, and `Smooth` never blocks the UI thread.
+- Completely removed the `Contrast` slider from `AutoBgRemoverTool.kt` (always passing `contrastPct = 0`).
+- Wrapped the symmetrical `Auto | Brush | Mask | Invert` row (and `Erase | Restore` sub-row) inside a `GradientCropTool`-matched rounded container card (`dp(12)` radius, `#262628` / `#37363B` dark) with uniform `dp(8)` section spacing.
+- Removed the expanding top status banner (color dot, hex code, `"Release to erase"`, and `"Done"` button) from `FiltersAndRemoveColorTools.kt` so the Erase Color layout stays completely fixed and clean during color picking.
+
+## v77 — 3D Shadow Circular Angle Dial (`ThreeDShadowTool.kt`)
+- Added a centered `LightAngleDialView` (`dp(84)` × `dp(84)`) directly beneath the `angle` slider in `ThreeDShadowTool.kt`, matching `RealisticShadowTool.kt` and synced bidirectionally with the `angle` slider.
+
+## v78 — Removed Redundant 3D Rotate & 3D Shadow Buttons (`ThreeDTransformTool.kt`)
+- Removed the `3D Rotate` and `3D Shadow` shortcut button row beneath `Depth Color` in `ThreeDTransformTool.kt` since both tools already live directly in the sub-toolbar.
+
+## v79 — Rotate Copy Theme-Matched Toggle & Clean Natural Instances Handle (`RotateCopyTool.kt`, `RadialRepeatMath.kt`, `SelectionAndHandleOverlays.kt`)
+- Replaced the unthemed `androidx.appcompat.widget.SwitchCompat` on `"Rotate copies radially"` in `RotateCopyTool.kt` with `SwitchMaterial` styled via `ThemeManager.applySwitchTheme(this, d)` so it matches both Light and Dark themes identically across the app.
+- Increased `RadialRepeatMath.INSTANCES_OFFSET_BASE` from `32f` to `52f` so the vertical instances handle sits farther outward for easier access and smoother dragging (both visual rendering and hit-testing update together).
+- Removed the vertical dashed track line, extra blue active highlight, and outer stroke ring from the Rotate Copy `INSTANCES` handle in `SelectionAndHandleOverlays.kt`, leaving a clean natural white circle with the subtle inner up/down arrow icon.

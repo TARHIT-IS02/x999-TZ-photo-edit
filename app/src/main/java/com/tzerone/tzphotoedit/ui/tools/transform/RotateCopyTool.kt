@@ -201,8 +201,9 @@ internal fun ToolPanelHost.buildRotateCopyToolUi(body: LinearLayout, sel: Canvas
             setTextColor(ThemeManager.textPrimary(d))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
-        val rotSwitch = androidx.appcompat.widget.SwitchCompat(context).apply {
+        val rotSwitch = com.google.android.material.switchmaterial.SwitchMaterial(context).apply {
             isChecked = cfg.rotateItems
+            ThemeManager.applySwitchTheme(this, d)
             setOnCheckedChangeListener { _, checked ->
                 applyCfg(cfg.copy(rotateItems = checked))
                 syncStatus()

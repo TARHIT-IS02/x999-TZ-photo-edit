@@ -55,7 +55,7 @@ internal fun ToolPanelHost.buildAutoBgRemoverToolUi(body: LinearLayout) {
             refreshActiveTool()
         }
     ) { leftCol ->
-        leftCol.setPadding(dp(8), dp(4), dp(8), dp(4))
+        leftCol.setPadding(dp(10), dp(6), dp(10), dp(6))
 
         fun styleBoxBtn(btn: LinearLayout, active: Boolean, danger: Boolean = false) {
             val iv = btn.getChildAt(0) as? ImageView
@@ -385,7 +385,7 @@ internal fun ToolPanelHost.buildAutoBgRemoverToolUi(body: LinearLayout) {
                     current = canvasStage.cutoutFeather.coerceIn(0, 40),
                     formatValue = { "${it}px" }
                 ) { v ->
-                    canvasStage.updateCutoutModifiers(featherPx = v)
+                    canvasStage.updateCutoutModifiers(featherPx = v, contrastPct = 0)
                 }
                 addTzPhotoEditSlider(
                     parent = sliderWrap,
@@ -396,7 +396,7 @@ internal fun ToolPanelHost.buildAutoBgRemoverToolUi(body: LinearLayout) {
                     formatValue = { "${it}px" }
                 ) { v ->
                     expandVal = v.coerceIn(0, 25)
-                    canvasStage.updateCutoutModifiers(expandPx = expandVal - contractVal)
+                    canvasStage.updateCutoutModifiers(expandPx = expandVal - contractVal, contrastPct = 0)
                 }
                 addTzPhotoEditSlider(
                     parent = sliderWrap,
@@ -407,17 +407,7 @@ internal fun ToolPanelHost.buildAutoBgRemoverToolUi(body: LinearLayout) {
                     formatValue = { "${it}px" }
                 ) { v ->
                     contractVal = v.coerceIn(0, 25)
-                    canvasStage.updateCutoutModifiers(expandPx = expandVal - contractVal)
-                }
-                addTzPhotoEditSlider(
-                    parent = sliderWrap,
-                    label = "Contrast",
-                    min = 0,
-                    max = 100,
-                    current = canvasStage.cutoutContrast.coerceIn(0, 100),
-                    formatValue = { "$it%" }
-                ) { v ->
-                    canvasStage.updateCutoutModifiers(contrastPct = v)
+                    canvasStage.updateCutoutModifiers(expandPx = expandVal - contractVal, contrastPct = 0)
                 }
                 addTzPhotoEditSlider(
                     parent = sliderWrap,
@@ -427,7 +417,7 @@ internal fun ToolPanelHost.buildAutoBgRemoverToolUi(body: LinearLayout) {
                     current = canvasStage.cutoutSmooth.coerceIn(0, 25),
                     formatValue = { "${it}px" }
                 ) { v ->
-                    canvasStage.updateCutoutModifiers(smoothPx = v)
+                    canvasStage.updateCutoutModifiers(smoothPx = v, contrastPct = 0)
                 }
             }
         }
@@ -457,7 +447,7 @@ internal fun ToolPanelHost.buildAutoBgRemoverToolUi(body: LinearLayout) {
                         selectedRegionIds.clear()
                         regions.forEach { selectedRegionIds.add(it.id) }
                         if (canvasStage.cutoutFeather == 0 && canvasStage.cutoutSmooth == 0 && detectMode != "box") {
-                            canvasStage.updateCutoutModifiers(featherPx = 1, smoothPx = 1)
+                            canvasStage.updateCutoutModifiers(featherPx = 1, smoothPx = 1, contrastPct = 0)
                             renderSliders()
                         }
                         rebuildRegionChips()
@@ -557,8 +547,29 @@ internal fun ToolPanelHost.buildAutoBgRemoverToolUi(body: LinearLayout) {
             modeRow.addView(tv)
         }
 
-        leftCol.addView(actionRow)
-        leftCol.addView(brushSubRow)
+        val actionCard = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = GradientDrawable().apply {
+                setColor(if (d) Color.parseColor("#262628") else ThemeManager.cardElevatedBg(false))
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), if (d) Color.parseColor("#37363B") else ThemeManager.borderColor(false))
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(8)
+            }
+        }
+        (actionRow.layoutParams as? LinearLayout.LayoutParams)?.bottomMargin = 0
+        (brushSubRow.layoutParams as? LinearLayout.LayoutParams)?.apply {
+            topMargin = dp(6)
+            bottomMargin = 0
+        }
+        actionCard.addView(actionRow)
+        actionCard.addView(brushSubRow)
+        leftCol.addView(actionCard)
 
         // Grouped detection mode & detected items card matching GradientCrop / 3D Shadow styling
         val detectGroup = LinearLayout(context).apply {
@@ -573,7 +584,7 @@ internal fun ToolPanelHost.buildAutoBgRemoverToolUi(body: LinearLayout) {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                bottomMargin = dp(4)
+                bottomMargin = dp(8)
             }
         }
         detectGroup.addView(modeRow)

@@ -20,7 +20,7 @@ import kotlin.math.sin
  * instance iteration for 120 FPS rendering and interactive on-canvas dragging.
  */
 object RadialRepeatMath {
-    const val INSTANCES_OFFSET_BASE = 32f
+    const val INSTANCES_OFFSET_BASE = 52f
 
 
     enum class RadialWidgetHit {

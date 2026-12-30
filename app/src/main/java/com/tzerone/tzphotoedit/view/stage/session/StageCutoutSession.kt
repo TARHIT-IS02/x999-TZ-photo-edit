@@ -430,6 +430,9 @@ internal fun CanvasStageView.updateColorRangeToleranceLiveImpl(newTolerance: Int
     }
 }
 
+private val cutoutModifierExec = java.util.concurrent.Executors.newSingleThreadExecutor()
+private val cutoutModifierGen = java.util.concurrent.atomic.AtomicInteger(0)
+
 internal fun CanvasStageView.updateCutoutModifiersImpl(
         featherPx: Int = cutoutFeather,
         expandPx: Int = cutoutExpand,
@@ -441,14 +444,28 @@ internal fun CanvasStageView.updateCutoutModifiersImpl(
     cutoutSmooth = smoothPx
     cutoutContrast = contrastPct
     val sess = cutoutSession ?: return
-    if (sess.hasMask || cutoutLiveBgRemoval) {
-        CutoutEngine.applyMaskModifiers(sess, featherPx, expandPx, smoothPx, contrastPct)
-        if (cutoutLiveBgRemoval) {
-            CutoutEngine.applyMaskDirectlyToWorkBmp(sess)
-        }
-        onCutoutStateChanged?.invoke(sess.hasMask, sess.hasImageChanges)
-        syncCutoutAntsLoop()
-        invalidate()
+    if (!sess.hasMask && !cutoutLiveBgRemoval) return
+    val myGen = cutoutModifierGen.incrementAndGet()
+    val liveBg = cutoutLiveBgRemoval
+    cutoutModifierExec.execute {
+        if (myGen != cutoutModifierGen.get()) return@execute
+        if (cutoutSession !== sess) return@execute
+        try {
+            CutoutEngine.applyMaskModifiers(sess, featherPx, expandPx, smoothPx, contrastPct)
+            if (myGen != cutoutModifierGen.get()) return@execute
+            if (liveBg) {
+                CutoutEngine.applyMaskDirectlyToWorkBmp(sess)
+            }
+            post {
+                if (cutoutSession === sess && myGen == cutoutModifierGen.get()) {
+                    onCutoutStateChanged?.invoke(sess.hasMask, sess.hasImageChanges)
+                    syncCutoutAntsLoop()
+                    invalidate()
+                }
+            }
+        } catch (_: OutOfMemoryError) {
+            com.tzerone.tzphotoedit.engine.TzPhotoEditRenderer.trimMemoryCritical()
+        } catch (_: Throwable) {}
     }
 }
 

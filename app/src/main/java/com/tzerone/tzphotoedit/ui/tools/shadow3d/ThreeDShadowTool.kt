@@ -20,6 +20,7 @@ import com.tzerone.tzphotoedit.model.ThreeDShadowConfig
 import com.tzerone.tzphotoedit.model.ThreeDShadowPreset
 import com.tzerone.tzphotoedit.ui.tools.SliderControl
 import com.tzerone.tzphotoedit.ui.ThemeManager
+import com.tzerone.tzphotoedit.view.LightAngleDialView
 import com.tzerone.tzphotoedit.ui.tools.ToolPanelHost
 import com.tzerone.tzphotoedit.ui.tools.addAutoColorGradientSection
 import com.tzerone.tzphotoedit.ui.tools.addTzPhotoEditSlider
@@ -267,14 +268,31 @@ internal fun ToolPanelHost.buildThreeDShadowToolUi(body: LinearLayout, sel: Canv
         var curOx = tdSh.offsetX
         var curOy = tdSh.offsetY
         lateinit var angleCtrl: SliderControl
+        lateinit var angleDial: LightAngleDialView
         lateinit var distCtrl: SliderControl
         lateinit var oxCtrl: SliderControl
         lateinit var oyCtrl: SliderControl
 
+        angleDial = LightAngleDialView(context).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(84), dp(84)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                topMargin = dp(8)
+                bottomMargin = dp(4)
+            }
+            angleDeg = ((curAngle % 360) + 360) % 360
+        }
         angleCtrl = addTzPhotoEditSlider(content, "angle", 0, 360, curAngle, { "${it}°" }) { ang ->
             curAngle = ang
+            angleDial.angleDeg = ((ang % 360) + 360) % 360
             updateThreeDShadowLocal { it.copy(enabled = true, shadowAngle = ang.toFloat()) }
         }
+        angleDial.onAngleChanged = { rawDeg ->
+            val deg = ((rawDeg % 360) + 360) % 360
+            curAngle = deg
+            angleCtrl.setValue(deg)
+            updateThreeDShadowLocal { it.copy(enabled = true, shadowAngle = deg.toFloat()) }
+        }
+        content.addView(angleDial)
         distCtrl = addTzPhotoEditSlider(content, "distance", 0, 700, curDist.roundToInt().coerceIn(0, 700), { "${it}px" }) { d ->
             curDist = d.toFloat()
             val cart = ShadowPolarMath.fromPolar(curAngle, curDist)
