@@ -632,3 +632,10 @@
   - Fixed **Miter Limit** slider responsiveness: adjusting `miter limit` now automatically switches `joinStyle = 2` (Miter) and syncs the Join buttons immediately, because Android's `strokeMiter` has no effect under Round or Bevel joins.
   - Fixed **Text + Offset Path separating while moving**: bound both layers with a shared `linkGroupId` (in addition to `groupId`) and updated `applyPreview()` to read the **live** target layer from `getProject().layers` instead of the stale initial snapshot.
   - Styled into symmetrical section cards (`Path & Joins`, `Path Fill Color`) with full-width `40dp` flush edge-to-edge join buttons using `ThemeManager.pillDrawable(..., radiusDp = 10)` highlights.
+
+## v65 — Kotlin Compile Error Fixes (from GitHub Actions Log #1)
+- **`EmbossShiningGlowRimTools.kt`**:
+  - Added missing `import android.widget.TextView` and `import java.util.WeakHashMap`.
+- **`ShapeAndArrowTools.kt`**:
+  - Fixed `dp(2.4f).toFloat()` (`Float` passed to `dp(Int)`) to `resources.displayMetrics.density * 2.4f`.
+- Ran project-wide static audit for `dp(<float>)` and missing common Android/Java imports across all `.kt` source files.

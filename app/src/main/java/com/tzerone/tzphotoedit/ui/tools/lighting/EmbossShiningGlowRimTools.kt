@@ -8,6 +8,7 @@ import android.view.View
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.TextView
 import com.tzerone.tzphotoedit.R
 import com.tzerone.tzphotoedit.ui.ThemeManager
 import com.tzerone.tzphotoedit.model.CanvasLayer
@@ -21,6 +22,7 @@ import com.tzerone.tzphotoedit.model.ShapeLayer
 import com.tzerone.tzphotoedit.model.ShiningConfig
 import com.tzerone.tzphotoedit.model.ShiningStyle
 import com.tzerone.tzphotoedit.model.TextLayer
+import java.util.WeakHashMap
 import kotlin.math.roundToInt
 
 internal fun ToolPanelHost.buildEmbossToolUi(body: LinearLayout, sel: CanvasLayer?): Boolean {

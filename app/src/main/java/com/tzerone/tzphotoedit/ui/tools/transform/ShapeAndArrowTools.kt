@@ -641,7 +641,7 @@ internal fun ToolPanelHost.buildPickShapeToolUi(body: LinearLayout, sel: CanvasL
             val iconView = object : View(context) {
                 private val strokeP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     style = Paint.Style.STROKE
-                    strokeWidth = dp(2.4f).toFloat()
+                    strokeWidth = resources.displayMetrics.density * 2.4f
                 }
                 private val cornerPath = Path()
                 override fun onDraw(canvas: Canvas) {
