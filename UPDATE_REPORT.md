@@ -670,3 +670,8 @@
 ## v69 — Build Fix (`RealisticShadowTool.kt` Dead Helper Cleanup)
 - Removed the leftover dead `private fun ToolPanelHost.addTzPhotoEditSlider(...)` helper block (lines 775–935) from `RealisticShadowTool.kt` that had caused `Unresolved reference 'SeekBar'` and `'ImageButton'` compile errors in GitHub Actions build log `#5`.
 - Passed full-project delimiter verification and static import/`dp(<float>)` audit across all Kotlin source files.
+
+## v70 — Gradient Crop Angle/Dial Unboxed & Perspective Smooth Drag + Matrix Fix
+- **Gradient Crop (`GradientCropTool.kt`)**: Kept ONLY the direction preset buttons inside the boxy `Direction` card; moved both the `Angle` slider and the circular `LightAngleDialView` dial outside into the flat `linearSlidersBox` below it (matching `RealisticShadowTool`).
+- **Perspective Matrix (`LayerTransformMath.kt`)**: Fixed false-positive `isSafePerspectiveMatrix` by switching from an arbitrary absolute `w > 0.08f` threshold to a projective scale-invariant check (`min(|w|) / max(|w|) > 0.005f` with consistent sign). Relaxed overly strict `minCross` (`0.004f`) and `minEdge` (`0.02f`) thresholds and expanded normalized drag bounds to `[-2.0f, 3.0f]`.
+- **Perspective Touch (`StageOverlayToolTouch.kt`)**: Replaced hard-reject drop on invalid quads with smooth axis-sliding + 8-step binary-search ray clamping so corners glide cleanly along convex boundaries without freezing or snapping flat.

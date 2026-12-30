@@ -59,14 +59,42 @@ internal fun CanvasStageView.handlePerspectiveTouchImpl(event: MotionEvent, px: 
                     LayerTransformMath.MAX_PERSPECTIVE_NORM_MIN,
                     LayerTransformMath.MAX_PERSPECTIVE_NORM_MAX
                 )
-                val updatedPts = pts.toMutableList()
-                updatedPts[activePerspectiveIndex] = DrawPoint(clampedX, clampedY)
-                // Strictly reject concave, collinear, flipped, or bowtie quads so matrix never explodes
-                if (LayerTransformMath.isValidPerspectiveQuad(updatedPts, sel.width, sel.height)) {
+                val curPt = pts[activePerspectiveIndex]
+                fun tryQuad(tx: Float, ty: Float): List<DrawPoint>? {
+                    val q = pts.toMutableList()
+                    q[activePerspectiveIndex] = DrawPoint(tx, ty)
+                    return if (LayerTransformMath.isValidPerspectiveQuad(q, sel.width, sel.height)) q else null
+                }
+                // 1) Direct target if valid (zero latency, 1:1 tracking)
+                var validPts: List<DrawPoint>? = tryQuad(clampedX, clampedY)
+                // 2) Smooth axis slide (lets corner glide cleanly along boundary when pushing straight up/down/left/right)
+                if (validPts == null) {
+                    validPts = tryQuad(clampedX, curPt.y) ?: tryQuad(curPt.x, clampedY)
+                }
+                // 3) Binary-search closest valid point along the drag ray (never freezes mid-drag)
+                if (validPts == null) {
+                    var lo = 0f
+                    var hi = 1f
+                    var best: List<DrawPoint>? = null
+                    repeat(8) {
+                        val mid = (lo + hi) * 0.5f
+                        val mx = curPt.x + (clampedX - curPt.x) * mid
+                        val my = curPt.y + (clampedY - curPt.y) * mid
+                        val q = tryQuad(mx, my)
+                        if (q != null) {
+                            best = q
+                            lo = mid
+                        } else {
+                            hi = mid
+                        }
+                    }
+                    validPts = best
+                }
+                if (validPts != null) {
                     val updated = when (sel) {
-                        is TextLayer -> sel.copy(perspectiveEnabled = true, perspectivePoints = updatedPts)
-                        is ShapeLayer -> sel.copy(perspectiveEnabled = true, perspectivePoints = updatedPts)
-                        is ImageLayer -> sel.copy(perspectiveEnabled = true, perspectivePoints = updatedPts)
+                        is TextLayer -> sel.copy(perspectiveEnabled = true, perspectivePoints = validPts)
+                        is ShapeLayer -> sel.copy(perspectiveEnabled = true, perspectivePoints = validPts)
+                        is ImageLayer -> sel.copy(perspectiveEnabled = true, perspectivePoints = validPts)
                         else -> sel
                     }
                     onLayerTransform?.invoke(updated)

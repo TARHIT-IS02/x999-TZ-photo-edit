@@ -306,7 +306,7 @@ internal fun ToolPanelHost.buildGradCropToolUi(body: LinearLayout, sel: CanvasLa
         // Keep boxy cards for Fade Mode, Presets, Direction & Angle (buttons+dial), and Transition Curve.
         // Flatten slider-only sections to match LayerMaskTool's clean spacing.
         val linearMirroredBox = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        val linearDirCard = makeSectionCard("Direction & Angle")
+        val linearDirCard = makeSectionCard("Direction")
         linearMirroredBox.addView(linearDirCard)
         val linearSlidersBox = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -660,7 +660,15 @@ internal fun ToolPanelHost.buildGradCropToolUi(body: LinearLayout, sel: CanvasLa
         }
         dialRow.addView(dialRightCol)
         dialRow.addView(angleDial)
-        linearDirCard.addView(dialRow)
+        linearSlidersBox.addView(TextView(context).apply {
+            text = "Angle"
+            textSize = 12.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(ThemeManager.textSecondary(d))
+            includeFontPadding = false
+            setPadding(dp(2), dp(6), dp(2), dp(4))
+        })
+        linearSlidersBox.addView(dialRow)
 
         startPosCtrl = addTzPhotoEditSlider(linearSlidersBox, "start position", 0, 100, initialCfg.startPos.coerceIn(0, 100), { "$it%" }) { v ->
             activePreset = null

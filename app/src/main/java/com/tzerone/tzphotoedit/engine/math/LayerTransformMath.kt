@@ -897,8 +897,8 @@ object LayerTransformMath {
      * Maximum allowed normalized coordinate excursion when dragging perspective corners.
      * Generous enough for dramatic perspective while keeping GPU projection finite and fast.
      */
-    const val MAX_PERSPECTIVE_NORM_MIN = -1.5f
-    const val MAX_PERSPECTIVE_NORM_MAX = 2.5f
+    const val MAX_PERSPECTIVE_NORM_MIN = -2.0f
+    const val MAX_PERSPECTIVE_NORM_MAX = 3.0f
 
     /**
      * Returns true iff [pts] is a strictly convex, non-degenerate, clockwise quad
@@ -924,7 +924,7 @@ object LayerTransformMath {
             xs[i] = (px - 0.5f) * w
             ys[i] = (py - 0.5f) * h
         }
-        val minCross = (w * h * 0.015f).coerceAtLeast(12f)
+        val minCross = (w * h * 0.004f).coerceAtLeast(4f)
         for (i in 0..3) {
             val a = i
             val b = (i + 1) % 4
@@ -938,7 +938,7 @@ object LayerTransformMath {
             if (!cross.isFinite() || cross < minCross) return false
         }
         // Check minimum edge lengths to prevent pinch singularity
-        val minEdge = minOf(w, h) * 0.06f
+        val minEdge = minOf(w, h) * 0.02f
         val minEdgeSq = minEdge * minEdge
         for (i in 0..3) {
             val next = (i + 1) % 4
@@ -965,7 +965,14 @@ object LayerTransformMath {
         val w1 = p0 * (halfW) + p1 * (-halfH) + p2
         val w2 = p0 * (halfW) + p1 * (halfH) + p2
         val w3 = p0 * (-halfW) + p1 * (halfH) + p2
-        val minW = 0.08f
-        return w0 > minW && w1 > minW && w2 > minW && w3 > minW
+        // Scale-invariant projective check: all 4 homogeneous w values must share the same
+        // nonzero sign and stay away from zero relative to the largest |w| so strong valid
+        // perspective tilts never snap flat.
+        val maxAbsW = maxOf(abs(w0), abs(w1), abs(w2), abs(w3))
+        if (!maxAbsW.isFinite() || maxAbsW < 1e-6f) return false
+        val relMin = 0.005f * maxAbsW
+        val allPos = w0 > relMin && w1 > relMin && w2 > relMin && w3 > relMin
+        val allNeg = w0 < -relMin && w1 < -relMin && w2 < -relMin && w3 < -relMin
+        return allPos || allNeg
     }
 }
