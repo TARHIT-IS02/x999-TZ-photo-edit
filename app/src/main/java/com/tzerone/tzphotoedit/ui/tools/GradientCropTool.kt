@@ -284,12 +284,42 @@ internal fun ToolPanelHost.buildGradCropToolUi(body: LinearLayout, sel: CanvasLa
         presetCard.addView(presetScroll)
         content.addView(presetCard)
 
-        // Section cards for mode-specific controls
-        val linearMirroredBox = makeSectionCard("Direction & Angle")
-        val radialBox = makeSectionCard("Radial Settings")
-        val edgesBox = makeSectionCard("Edges Fade")
+        fun makeFlatSection(title: String): LinearLayout {
+            val section = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { setMargins(0, dp(6), 0, dp(2)) }
+            }
+            section.addView(TextView(context).apply {
+                text = title
+                textSize = 12.5f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(ThemeManager.textSecondary(d))
+                includeFontPadding = false
+                setPadding(dp(2), dp(2), dp(2), dp(4))
+            })
+            return section
+        }
+
+        // Keep boxy cards for Fade Mode, Presets, Direction & Angle (buttons+dial), and Transition Curve.
+        // Flatten slider-only sections to match LayerMaskTool's clean spacing.
+        val linearMirroredBox = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val linearDirCard = makeSectionCard("Direction & Angle")
+        linearMirroredBox.addView(linearDirCard)
+        val linearSlidersBox = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(0, dp(2), 0, dp(4)) }
+        }
+        linearMirroredBox.addView(linearSlidersBox)
+        val radialBox = makeFlatSection("Radial Settings")
+        val edgesBox = makeFlatSection("Edges Fade")
         val curveBox = makeSectionCard("Transition Curve")
-        val finishBox = makeSectionCard("Opacity & Finish")
+        val finishBox = makeFlatSection("Opacity & Finish")
         val bezierEditorBox = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
 
         // Declarations for bidirectional sync hooks
@@ -537,7 +567,7 @@ internal fun ToolPanelHost.buildGradCropToolUi(body: LinearLayout, sel: CanvasLa
             dirRow.addView(pill)
         }
         dirScroll.addView(dirRow)
-        linearMirroredBox.addView(dirScroll)
+        linearDirCard.addView(dirScroll)
 
         // Dial + Angle slider + clickable numeric badge
         val dialRow = LinearLayout(context).apply {
@@ -630,23 +660,23 @@ internal fun ToolPanelHost.buildGradCropToolUi(body: LinearLayout, sel: CanvasLa
         }
         dialRow.addView(dialRightCol)
         dialRow.addView(angleDial)
-        linearMirroredBox.addView(dialRow)
+        linearDirCard.addView(dialRow)
 
-        startPosCtrl = addTzPhotoEditSlider(linearMirroredBox, "start position", 0, 100, initialCfg.startPos.coerceIn(0, 100), { "$it%" }) { v ->
+        startPosCtrl = addTzPhotoEditSlider(linearSlidersBox, "start position", 0, 100, initialCfg.startPos.coerceIn(0, 100), { "$it%" }) { v ->
             activePreset = null
             val cur = readCurrentCfg()
             val f = abs(cur.endPos - v).coerceIn(0, 100)
             featherCtrl.setValue(f)
             updateGradCrop { it.copy(enabled = true, startPos = v, feather = f) }
         }
-        endPosCtrl = addTzPhotoEditSlider(linearMirroredBox, "end position", 0, 100, initialCfg.endPos.coerceIn(0, 100), { "$it%" }) { v ->
+        endPosCtrl = addTzPhotoEditSlider(linearSlidersBox, "end position", 0, 100, initialCfg.endPos.coerceIn(0, 100), { "$it%" }) { v ->
             activePreset = null
             val cur = readCurrentCfg()
             val f = abs(v - cur.startPos).coerceIn(0, 100)
             featherCtrl.setValue(f)
             updateGradCrop { it.copy(enabled = true, endPos = v, feather = f) }
         }
-        featherCtrl = addTzPhotoEditSlider(linearMirroredBox, "feather length", 0, 100, initialCfg.feather.coerceIn(0, 100), { "$it%" }) { f ->
+        featherCtrl = addTzPhotoEditSlider(linearSlidersBox, "feather length", 0, 100, initialCfg.feather.coerceIn(0, 100), { "$it%" }) { f ->
             activePreset = null
             val cur = readCurrentCfg()
             val newEnd = (cur.startPos + f).coerceAtMost(100)

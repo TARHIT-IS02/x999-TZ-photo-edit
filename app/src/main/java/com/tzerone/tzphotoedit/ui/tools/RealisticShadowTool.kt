@@ -6,10 +6,8 @@ import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.HorizontalScrollView
-import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.SeekBar
 import android.widget.TextView
 import com.google.android.material.switchmaterial.SwitchMaterial
 import com.tzerone.tzphotoedit.R
@@ -432,8 +430,8 @@ internal fun ToolPanelHost.buildRealisticShadowToolUi(body: LinearLayout, sel: C
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                topMargin = dp(4)
-                bottomMargin = dp(4)
+                topMargin = dp(6)
+                bottomMargin = dp(2)
             }
             addView(TextView(context).apply {
                 text = "Direction"
@@ -441,7 +439,7 @@ internal fun ToolPanelHost.buildRealisticShadowToolUi(body: LinearLayout, sel: C
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(ThemeManager.textSecondary(d))
                 includeFontPadding = false
-                setPadding(dp(2), 0, dp(2), dp(4))
+                setPadding(dp(2), dp(2), dp(2), dp(4))
             })
         }
         val dialStack = LinearLayout(context).apply {
@@ -467,14 +465,12 @@ internal fun ToolPanelHost.buildRealisticShadowToolUi(body: LinearLayout, sel: C
             }
             angleDeg = ((initialRs.angleDeg % 360) + 360) % 360
         }
-        val def = RealisticShadowConfig()
-        directionCtrl = addResettableShadowSlider(
+        directionCtrl = addTzPhotoEditSlider(
             parent = dialSliderCol,
             label = "Angle",
             min = 0,
             max = 360,
             current = ((initialRs.angleDeg % 360) + 360) % 360,
-            defaultVal = def.angleDeg,
             formatValue = { "${it}°" }
         ) { deg ->
             angleDial.angleDeg = deg
@@ -523,20 +519,20 @@ internal fun ToolPanelHost.buildRealisticShadowToolUi(body: LinearLayout, sel: C
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(ThemeManager.textSecondary(d))
                 includeFontPadding = false
-                setPadding(dp(2), 0, dp(2), dp(2))
+                setPadding(dp(2), dp(2), dp(2), dp(4))
             })
         }
-        intensityCtrl = addResettableShadowSlider(falloffCard, "Intensity", 0, 100, initialRs.intensity.coerceIn(0, 100), def.intensity, { "$it%" }) { v ->
+        intensityCtrl = addTzPhotoEditSlider(falloffCard, "Intensity", 0, 100, initialRs.intensity.coerceIn(0, 100), { "$it%" }) { v ->
             updateRealisticShadow { it.copy(enabled = true, mode = RealisticShadowMode.MANUAL, preset = RealisticShadowPreset.CUSTOM, intensity = v) }
             canvasStage.toolMode = CanvasStageView.StageToolMode.REALISTIC_SHADOW
             markCustomAndSyncPresets()
         }
-        softnessCtrl = addResettableShadowSlider(falloffCard, "Softness", 0, 100, initialRs.softness.coerceIn(0, 100), def.softness, { "$it%" }) { v ->
+        softnessCtrl = addTzPhotoEditSlider(falloffCard, "Softness", 0, 100, initialRs.softness.coerceIn(0, 100), { "$it%" }) { v ->
             updateRealisticShadow { it.copy(enabled = true, mode = RealisticShadowMode.MANUAL, preset = RealisticShadowPreset.CUSTOM, softness = v) }
             canvasStage.toolMode = CanvasStageView.StageToolMode.REALISTIC_SHADOW
             markCustomAndSyncPresets()
         }
-        spreadCtrl = addResettableShadowSlider(falloffCard, "Spread", 0, 100, initialRs.spread.coerceIn(0, 100), def.spread, { "$it%" }) { v ->
+        spreadCtrl = addTzPhotoEditSlider(falloffCard, "Spread", 0, 100, initialRs.spread.coerceIn(0, 100), { "$it%" }) { v ->
             updateRealisticShadow { it.copy(enabled = true, mode = RealisticShadowMode.MANUAL, preset = RealisticShadowPreset.CUSTOM, spread = v) }
             canvasStage.toolMode = CanvasStageView.StageToolMode.REALISTIC_SHADOW
             markCustomAndSyncPresets()
@@ -551,7 +547,7 @@ internal fun ToolPanelHost.buildRealisticShadowToolUi(body: LinearLayout, sel: C
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
                 topMargin = dp(6)
-                bottomMargin = dp(4)
+                bottomMargin = dp(2)
             }
             addView(TextView(context).apply {
                 text = "Depth & Ground"
@@ -559,30 +555,30 @@ internal fun ToolPanelHost.buildRealisticShadowToolUi(body: LinearLayout, sel: C
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(ThemeManager.textSecondary(d))
                 includeFontPadding = false
-                setPadding(dp(2), 0, dp(2), dp(2))
+                setPadding(dp(2), dp(2), dp(2), dp(4))
             })
         }
-        elevationCtrl = addResettableShadowSlider(depthCard, "Distance", 0, 100, initialRs.elevation.coerceIn(0, 100), def.elevation, { "$it%" }) { v ->
+        elevationCtrl = addTzPhotoEditSlider(depthCard, "Distance", 0, 100, initialRs.elevation.coerceIn(0, 100), { "$it%" }) { v ->
             updateRealisticShadow { it.copy(enabled = true, mode = RealisticShadowMode.MANUAL, preset = RealisticShadowPreset.CUSTOM, elevation = v) }
             canvasStage.toolMode = CanvasStageView.StageToolMode.REALISTIC_SHADOW
             markCustomAndSyncPresets()
         }
-        contactCtrl = addResettableShadowSlider(depthCard, "Contact", 0, 100, initialRs.contactStrength.coerceIn(0, 100), def.contactStrength, { "$it%" }) { v ->
+        contactCtrl = addTzPhotoEditSlider(depthCard, "Contact", 0, 100, initialRs.contactStrength.coerceIn(0, 100), { "$it%" }) { v ->
             updateRealisticShadow { it.copy(enabled = true, mode = RealisticShadowMode.MANUAL, preset = RealisticShadowPreset.CUSTOM, contactStrength = v) }
             canvasStage.toolMode = CanvasStageView.StageToolMode.REALISTIC_SHADOW
             markCustomAndSyncPresets()
         }
-        ambientCtrl = addResettableShadowSlider(depthCard, "Ambient", 0, 100, initialRs.ambientStrength.coerceIn(0, 100), def.ambientStrength, { "$it%" }) { v ->
+        ambientCtrl = addTzPhotoEditSlider(depthCard, "Ambient", 0, 100, initialRs.ambientStrength.coerceIn(0, 100), { "$it%" }) { v ->
             updateRealisticShadow { it.copy(enabled = true, mode = RealisticShadowMode.MANUAL, preset = RealisticShadowPreset.CUSTOM, ambientStrength = v) }
             canvasStage.toolMode = CanvasStageView.StageToolMode.REALISTIC_SHADOW
             markCustomAndSyncPresets()
         }
-        perspectiveCtrl = addResettableShadowSlider(depthCard, "Perspective", 0, 100, initialRs.perspective.coerceIn(0, 100), def.perspective, { "$it%" }) { v ->
+        perspectiveCtrl = addTzPhotoEditSlider(depthCard, "Perspective", 0, 100, initialRs.perspective.coerceIn(0, 100), { "$it%" }) { v ->
             updateRealisticShadow { it.copy(enabled = true, mode = RealisticShadowMode.MANUAL, preset = RealisticShadowPreset.CUSTOM, perspective = v) }
             canvasStage.toolMode = CanvasStageView.StageToolMode.REALISTIC_SHADOW
             markCustomAndSyncPresets()
         }
-        groundOffsetCtrl = addResettableShadowSlider(depthCard, "Offset", -50, 50, initialRs.groundOffset.coerceIn(-50, 50), def.groundOffset, { "$it%" }) { v ->
+        groundOffsetCtrl = addTzPhotoEditSlider(depthCard, "Offset", -50, 50, initialRs.groundOffset.coerceIn(-50, 50), { "$it%" }) { v ->
             updateRealisticShadow { it.copy(enabled = true, mode = RealisticShadowMode.MANUAL, preset = RealisticShadowPreset.CUSTOM, groundOffset = v) }
             canvasStage.toolMode = CanvasStageView.StageToolMode.REALISTIC_SHADOW
             markCustomAndSyncPresets()
@@ -776,7 +772,7 @@ internal fun ToolPanelHost.buildRealisticShadowToolUi(body: LinearLayout, sel: C
     }
 }
 
-private fun ToolPanelHost.addResettableShadowSlider(
+private fun ToolPanelHost.addTzPhotoEditSlider(
     parent: LinearLayout,
     label: String,
     min: Int,

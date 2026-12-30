@@ -662,3 +662,7 @@
 - **3D Rotate Scroll Flicker Fix (`ToolPanelShell.kt`, `RotateAndRadiusTools.kt`)**: Added hysteresis deadband and `isInLayout` guards in `ConditionalScrollView`, removed scrollbar-toggle thrashing, and stabilized `3D Rotate` vertical padding/centering.
 - **Blend Mode (`BlurBlendAndGradingTools.kt`)**: Compacted header/scroll padding and `32dp` pill height with `centerVertically = true` so Blend Mode + Opacity fit cleanly with zero vertical scrolling.
 - **Settings Popup**: Untouched as requested.
+
+## v68 — Mask-Style Flat Sliders for Gradient Crop & Standard Sliders (No Per-Slider Reset) for Realistic Shadow
+- **Gradient Crop (`GradientCropTool.kt`)**: Kept boxy cards for `Fade Mode`, `Presets`, `Direction & Angle` (direction buttons + dial), and `Transition Curve`; removed boxy card wrappers from `start/end/feather` sliders, `Radial Settings`, `Edges Fade`, and `Opacity & Finish` to match `LayerMaskTool`'s clean flat layout and spacing.
+- **Realistic Shadow (`RealisticShadowTool.kt`)**: Removed per-slider Reset buttons by replacing all `addResettableShadowSlider` calls with standard `addTzPhotoEditSlider` (`-`/`+` controls + symmetrical spacing matching `LayerMaskTool`). Removed the unused helper and unused `ImageButton`/`SeekBar` imports.
