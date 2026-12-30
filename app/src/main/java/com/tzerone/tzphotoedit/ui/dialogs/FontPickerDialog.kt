@@ -265,17 +265,31 @@ internal object FontPickerDialog {
         var didAutoScrollInitial = false
         val blueAccent = ThemeManager.accentBlue(dark)
 
-        fun isFontEntrySelected(entry: FontEntry, key: String): Boolean {
+        fun resolveSelectedFontKey(entries: List<FontEntry>, key: String): String? {
             val raw = key.trim()
-            if (raw.isEmpty()) return false
+            if (raw.isEmpty() || entries.isEmpty()) return null
             val normRaw = raw.removePrefix("file://").trim()
-            val normEntryKey = entry.fontKey.removePrefix("file://").trim()
-            val normFilePath = entry.filePath?.removePrefix("file://")?.trim()
-            return entry.fontKey.equals(raw, ignoreCase = true) ||
-                normEntryKey.equals(normRaw, ignoreCase = true) ||
-                (normFilePath != null && normFilePath.equals(normRaw, ignoreCase = true)) ||
-                (entry.assetPath != null && entry.assetPath.equals(normRaw, ignoreCase = true)) ||
-                entry.displayName.equals(raw, ignoreCase = true)
+            // Pass 1: exact fontKey match
+            entries.firstOrNull { it.fontKey == raw }?.let { return it.fontKey }
+            entries.firstOrNull {
+                it.fontKey.removePrefix("file://").trim().equals(normRaw, ignoreCase = true)
+            }?.let { return it.fontKey }
+            // Pass 2: exact filePath or assetPath match
+            entries.firstOrNull {
+                val fp = it.filePath?.removePrefix("file://")?.trim()
+                fp != null && fp.equals(normRaw, ignoreCase = true)
+            }?.let { return it.fontKey }
+            entries.firstOrNull {
+                it.assetPath != null && it.assetPath.trim().equals(normRaw, ignoreCase = true)
+            }?.let { return it.fontKey }
+            // Pass 3: displayName fallback ONLY if no exact key/path match exists
+            entries.firstOrNull { it.displayName.equals(raw, ignoreCase = true) }?.let { return it.fontKey }
+            return null
+        }
+
+        fun isFontEntrySelected(entry: FontEntry, key: String): Boolean {
+            val resolved = resolveSelectedFontKey(allFonts, key)
+            return resolved != null && entry.fontKey == resolved
         }
 
         class FontVH(val row: LinearLayout, val content: LinearLayout, val divider: View, val title: TextView, val preview: TextView) :
@@ -440,9 +454,9 @@ internal object FontPickerDialog {
             }
             fontAdapter.submit(filtered, activeFontKey)
             if (!didAutoScrollInitial && filtered.isNotEmpty()) {
-                didAutoScrollInitial = true
                 val selIdx = fontAdapter.indexOfSelected()
                 if (selIdx >= 0) {
+                    didAutoScrollInitial = true
                     recycler.post {
                         if (!dismissed && isActAlive() && dialog.isShowing) {
                             (recycler.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(selIdx, dp(24))

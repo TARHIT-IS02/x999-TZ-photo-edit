@@ -5,7 +5,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -29,6 +28,7 @@ import kotlin.math.abs
  *  - Accurate Round, Bevel, and Miter joins (with proper Cap pairing & auto-Miter on Miter Limit drag).
  *  - Shared groupId AND linkGroupId so Text/Shape and its Offset Path always move together immediately.
  *  - Always reads live target layer coordinates so dragging never snaps back to the initial snapshot.
+ *  - Clean flat layout matching the original Offset Path tool design (no extra wrapper cards).
  */
 internal fun ToolPanelHost.buildOffsetPathToolUi(body: LinearLayout, sel: CanvasLayer?): Boolean {
     val initialTarget = sel ?: getSelectedLayer()
@@ -224,55 +224,25 @@ internal fun ToolPanelHost.buildOffsetPathToolUi(body: LinearLayout, sel: Canvas
         }
     ) { left ->
         val d = isDark()
-
-        fun sectionCard(title: String): LinearLayout {
-            val card = LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                background = GradientDrawable().apply {
-                    setColor(ThemeManager.panelSecondaryBg(d))
-                    cornerRadius = dp(14).toFloat()
-                    setStroke(dp(1), ThemeManager.borderColor(d))
-                }
-                setPadding(dp(12), dp(10), dp(12), dp(10))
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply {
-                    topMargin = dp(4)
-                    bottomMargin = dp(6)
-                }
-            }
-            card.addView(TextView(context).apply {
-                text = title
-                textSize = 12.5f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(ThemeManager.textPrimary(d))
-                includeFontPadding = false
-                setPadding(dp(2), 0, dp(2), dp(8))
-            })
-            return card
-        }
-
         val contentBox = addEnabledSection(left, initialEnabled = offsetEnabled) { checked ->
             offsetEnabled = checked
             applyPreview()
         }
 
-        // 1. Offset & Joins Section Card
-        val geomCard = sectionCard("Path & Joins")
-        addTzPhotoEditSlider(geomCard, "offset", -80, 120, offsetPx, { "${if (it > 0) "+" else ""}${it}px" }) { v ->
+        addTzPhotoEditSlider(contentBox, "offset", -80, 120, offsetPx, { "${if (it > 0) "+" else ""}${it}px" }) { v ->
             offsetPx = v
             applyPreview()
         }
 
-        geomCard.addView(TextView(context).apply {
+        contentBox.addView(TextView(context).apply {
             text = "Joins"
-            textSize = 11.5f
+            textSize = 12f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(ThemeManager.textSecondary(d))
             includeFontPadding = false
-            setPadding(dp(2), dp(6), dp(2), dp(4))
+            setPadding(dp(2), dp(8), dp(2), dp(6))
         })
+
         val joinRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -280,7 +250,7 @@ internal fun ToolPanelHost.buildOffsetPathToolUi(body: LinearLayout, sel: Canvas
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                bottomMargin = dp(6)
+                bottomMargin = dp(8)
             }
         }
         val joinLabels = listOf("Round" to 0, "Bevel" to 1, "Miter" to 2)
@@ -301,8 +271,8 @@ internal fun ToolPanelHost.buildOffsetPathToolUi(body: LinearLayout, sel: Canvas
                 isSingleLine = true
                 includeFontPadding = false
                 gravity = Gravity.CENTER
-                minimumHeight = dp(40)
-                layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+                minimumHeight = dp(38)
+                layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply {
                     if (idx < joinLabels.lastIndex) marginEnd = dp(6)
                 }
                 setOnClickListener {
@@ -315,10 +285,10 @@ internal fun ToolPanelHost.buildOffsetPathToolUi(body: LinearLayout, sel: Canvas
             joinRow.addView(btn)
         }
         syncJoins()
-        geomCard.addView(joinRow)
+        contentBox.addView(joinRow)
 
         // Adjusting Miter Limit automatically switches join mode to Miter so the slider always works immediately
-        addTzPhotoEditSlider(geomCard, "miter limit", 1, 20, miterLimit, { "$it" }) { v ->
+        addTzPhotoEditSlider(contentBox, "miter limit", 1, 20, miterLimit, { "$it" }) { v ->
             miterLimit = v
             if (joinStyle != 2) {
                 joinStyle = 2
@@ -326,12 +296,9 @@ internal fun ToolPanelHost.buildOffsetPathToolUi(body: LinearLayout, sel: Canvas
             }
             applyPreview()
         }
-        contentBox.addView(geomCard)
 
-        // 2. Fill Color Section Card
-        val colorCard = sectionCard("Path Fill Color")
         addUnifiedColorSection(
-            parent = colorCard,
+            parent = contentBox,
             sectionKey = "offset_path_fill",
             showEnableToggle = false,
             title = "Fill Color",
@@ -342,7 +309,6 @@ internal fun ToolPanelHost.buildOffsetPathToolUi(body: LinearLayout, sel: Canvas
                 applyPreview()
             }
         )
-        contentBox.addView(colorCard)
     }
 
     // Show immediately when the tool opens

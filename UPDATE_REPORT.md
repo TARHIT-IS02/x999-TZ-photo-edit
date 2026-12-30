@@ -639,3 +639,16 @@
 - **`ShapeAndArrowTools.kt`**:
   - Fixed `dp(2.4f).toFloat()` (`Float` passed to `dp(Int)`) to `resources.displayMetrics.density * 2.4f`.
 - Ran project-wide static audit for `dp(<float>)` and missing common Android/Java imports across all `.kt` source files.
+
+## v66 — Layout Refinements, Centered Angle Dials & Exact Font Selection Resolver
+- **`FontPickerDialog.kt`**:
+  - Replaced single-pass `isFontEntrySelected` OR-match with strict 3-pass `resolveSelectedFontKey(entries, key)` (`fontKey` exact → `filePath`/`assetPath` exact → `displayName` fallback only when no key/path matches), eliminating duplicate/wrong highlights when multiple fonts share a name.
+  - Deferred `didAutoScrollInitial = true` until a non-empty filtered list actually contains the resolved selected font.
+- **`OffsetPathTool.kt`**:
+  - Restored the clean original flat layout (removed extra wrapper cards) while keeping all v64 functional fixes (accurate `Cap` pairing, `WINDING` fill type, auto-Miter on `miter limit` drag, shared `groupId` + `linkGroupId`, live target lookup).
+- **`EmbossShiningGlowRimTools.kt`**:
+  - Removed extra outer wrapper cards around Color (`addAutoColorGradientSection`), Direction (`addLightAngleControl`), and sliders in **Shining** and **Glow** while keeping compact horizontal icon-left + text-right Style/Mode buttons.
+- **`BlurBlendAndGradingTools.kt`**:
+  - Restored clean flat layout (removed extra wrapper cards) in **Blend Mode**, keeping compact horizontal `34dp` icon-left + text-right Blend Mode buttons on top and the Opacity slider directly below.
+- **`ToolPanelShell.kt`, `RealisticShadowTool.kt`, `GradientCropTool.kt`**:
+  - Standardized all `LightAngleDialView` controls to place the **full-width angle slider on top** and the **circular angle dial horizontally centered below**.

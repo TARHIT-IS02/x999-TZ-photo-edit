@@ -427,21 +427,32 @@ internal fun ToolPanelHost.buildRealisticShadowToolUi(body: LinearLayout, sel: C
 
         // 2. Direction Section Card (Dial + Angle Slider)
         val dirCard = makeSectionCard("Direction")
-        val dialRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+        val dialStack = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        val dialSliderCol = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
         angleDial = LightAngleDialView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(72), dp(72)).apply { marginEnd = dp(10) }
+            layoutParams = LinearLayout.LayoutParams(dp(84), dp(84)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                topMargin = dp(8)
+                bottomMargin = dp(2)
+            }
             angleDeg = ((initialRs.angleDeg % 360) + 360) % 360
-        }
-        val dialRightCol = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val def = RealisticShadowConfig()
         directionCtrl = addResettableShadowSlider(
-            parent = dialRightCol,
+            parent = dialSliderCol,
             label = "Angle",
             min = 0,
             max = 360,
@@ -474,9 +485,9 @@ internal fun ToolPanelHost.buildRealisticShadowToolUi(body: LinearLayout, sel: C
             canvasStage.toolMode = CanvasStageView.StageToolMode.REALISTIC_SHADOW
             markCustomAndSyncPresets()
         }
-        dialRow.addView(angleDial)
-        dialRow.addView(dialRightCol)
-        dirCard.addView(dialRow)
+        dialStack.addView(dialSliderCol)
+        dialStack.addView(angleDial)
+        dirCard.addView(dialStack)
         manualBox.addView(dirCard)
 
         // 3. Falloff Section Card

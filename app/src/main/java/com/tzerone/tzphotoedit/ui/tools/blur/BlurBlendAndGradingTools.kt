@@ -78,34 +78,19 @@ internal fun ToolPanelHost.buildLayerBlendToolUi(body: LinearLayout, sel: Canvas
     ) { left ->
         val d = isDark()
 
-        // Blend Mode Section Card on TOP (compact icon-left + text-right buttons)
-        val blendCard = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
-                setColor(ThemeManager.panelSecondaryBg(d))
-                cornerRadius = dp(14).toFloat()
-                setStroke(dp(1), ThemeManager.borderColor(d))
-            }
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                topMargin = dp(2)
-                bottomMargin = dp(6)
-            }
-        }
-        blendCard.addView(TextView(context).apply {
+        // Blend Mode on TOP (flat original layout, compact icon-left + text-right buttons)
+        left.addView(TextView(context).apply {
             text = "Blend Mode"
             textSize = 12.5f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(ThemeManager.textPrimary(d))
+            setTextColor(ThemeManager.textSecondary(d))
             includeFontPadding = false
-            setPadding(dp(2), 0, dp(2), dp(8))
+            setPadding(dp(2), dp(2), dp(2), dp(4))
         })
         val hs = HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
+            setPadding(0, dp(4), 0, dp(8))
         }
         blendScrollRef = hs
         bindScrollMemory("layer_blend_modes", hs)
@@ -114,8 +99,7 @@ internal fun ToolPanelHost.buildLayerBlendToolUi(body: LinearLayout, sel: Canvas
             gravity = Gravity.CENTER_VERTICAL
         }
         hs.addView(blendRow)
-        blendCard.addView(hs)
-        left.addView(blendCard)
+        left.addView(hs)
 
         fun blendModeIcon(bm: LayerBlendMode): Int = when (bm) {
             LayerBlendMode.NORMAL -> R.drawable.ic_blend_normal
@@ -175,26 +159,10 @@ internal fun ToolPanelHost.buildLayerBlendToolUi(body: LinearLayout, sel: Canvas
             blendRow.addView(pill)
         }
 
-        // Opacity Slider BELOW Blend Mode inside clean symmetrical card
-        val opacityCard = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
-                setColor(ThemeManager.panelSecondaryBg(d))
-                cornerRadius = dp(14).toFloat()
-                setStroke(dp(1), ThemeManager.borderColor(d))
-            }
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = dp(4)
-            }
-        }
-        opacityCtrl = addTzPhotoEditSlider(opacityCard, "opacity", 0, 100, l.opacity.coerceIn(0, 100), { "$it%" }) { v ->
+        // Opacity slider directly BELOW Blend Mode (no extra wrapper box)
+        opacityCtrl = addTzPhotoEditSlider(left, "opacity", 0, 100, l.opacity.coerceIn(0, 100), { "$it%" }) { v ->
             updateTargetLayersLive { cur -> cur.copyBase(opacity = v) }
         }
-        left.addView(opacityCard)
     }
     return true
 }

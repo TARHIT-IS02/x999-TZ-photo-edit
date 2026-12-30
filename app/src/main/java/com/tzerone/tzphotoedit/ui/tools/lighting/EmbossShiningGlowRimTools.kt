@@ -208,11 +208,11 @@ internal fun ToolPanelHost.buildShiningToolUi(body: LinearLayout, sel: CanvasLay
             }
         }
 
-        // 1. Style Section Card (compact icon-left + text-right buttons)
-        val styleCard = lightingSectionCard("Style")
+        // Compact horizontal icon-left + text-right Style buttons
         val styleScroll = HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
+            setPadding(0, dp(6), 0, dp(6))
         }
         bindScrollMemory("shining_styles_strip", styleScroll)
         val styleRow = LinearLayout(context).apply {
@@ -253,13 +253,11 @@ internal fun ToolPanelHost.buildShiningToolUi(body: LinearLayout, sel: CanvasLay
             styleRow.addView(pill)
         }
         styleScroll.addView(styleRow)
-        styleCard.addView(styleScroll)
-        content.addView(styleCard)
+        content.addView(styleScroll)
 
-        // 2. Color Section Card
-        val colorCard = lightingSectionCard("Color")
+        // Original Color / Gradient / Auto section directly without extra wrapper box
         addAutoColorGradientSection(
-            parent = colorCard,
+            parent = content,
             sectionKey = "layer_shining_color",
             modeHeading = "Shining Color",
             showEnableToggle = false,
@@ -293,12 +291,10 @@ internal fun ToolPanelHost.buildShiningToolUi(body: LinearLayout, sel: CanvasLay
                 updateShining { it.copy(enabled = true, colorAuto = false, fillType = FillType.GRADIENT, gradient = g) }
             }
         )
-        content.addView(colorCard)
 
-        // 3. Direction Section Card
-        val dirCard = lightingSectionCard("Direction")
+        // Direction control directly (slider on top, dial centered below)
         addLightAngleControl(
-            parent = dirCard,
+            parent = content,
             initialAngle = sh.angle,
             initialSim = false,
             showSimToggle = false,
@@ -306,29 +302,25 @@ internal fun ToolPanelHost.buildShiningToolUi(body: LinearLayout, sel: CanvasLay
                 updateShining { it.copy(enabled = true, angle = ang) }
             }
         )
-        content.addView(dirCard)
 
-        // 4. Beam Section Card
-        val beamCard = lightingSectionCard("Beam")
-        addTzPhotoEditSlider(beamCard, "intensity", 0, 100, sh.intensity.coerceIn(0, 100), { "$it%" }) { v ->
+        addTzPhotoEditSlider(content, "intensity", 0, 100, sh.intensity.coerceIn(0, 100), { "$it%" }) { v ->
             updateShining { it.copy(enabled = true, intensity = v) }
         }
-        addTzPhotoEditSlider(beamCard, "beam width", 8, 100, sh.width.coerceIn(8, 100), { "$it%" }) { v ->
+        addTzPhotoEditSlider(content, "beam width", 8, 100, sh.width.coerceIn(8, 100), { "$it%" }) { v ->
             updateShining { it.copy(enabled = true, width = v) }
         }
-        addTzPhotoEditSlider(beamCard, "softness", 0, 100, sh.softness.coerceIn(0, 100), { "$it%" }) { v ->
+        addTzPhotoEditSlider(content, "softness", 0, 100, sh.softness.coerceIn(0, 100), { "$it%" }) { v ->
             updateShining { it.copy(enabled = true, softness = v) }
         }
-        addTzPhotoEditSlider(beamCard, "position", 0, 100, sh.position.coerceIn(0, 100), { "$it%" }) { v ->
+        addTzPhotoEditSlider(content, "position", 0, 100, sh.position.coerceIn(0, 100), { "$it%" }) { v ->
             updateShining { it.copy(enabled = true, position = v) }
         }
-        addTzPhotoEditSlider(beamCard, "specular glint", 0, 100, sh.specularBoost.coerceIn(0, 100), { "$it%" }) { v ->
+        addTzPhotoEditSlider(content, "specular glint", 0, 100, sh.specularBoost.coerceIn(0, 100), { "$it%" }) { v ->
             updateShining { it.copy(enabled = true, specularBoost = v) }
         }
-        addTzPhotoEditSlider(beamCard, "opacity", 0, 100, sh.opacity.coerceIn(0, 100), { "$it%" }) { v ->
+        addTzPhotoEditSlider(content, "opacity", 0, 100, sh.opacity.coerceIn(0, 100), { "$it%" }) { v ->
             updateShining { it.copy(enabled = true, opacity = v) }
         }
-        content.addView(beamCard)
     }
     return true
 }
@@ -371,15 +363,17 @@ internal fun ToolPanelHost.buildGlowToolUi(body: LinearLayout, sel: CanvasLayer?
             }
         }
 
-        // 1. Mode Section Card (symmetrical 3-column icon-left + text-right buttons)
-        val modeCard = lightingSectionCard("Mode")
+        // Symmetrical 3-column compact icon-left + text-right Mode buttons
         val modeRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            )
+            ).apply {
+                topMargin = dp(4)
+                bottomMargin = dp(6)
+            }
         }
         val allModes = GlowMode.entries
         for ((idx, gm) in allModes.withIndex()) {
@@ -406,13 +400,11 @@ internal fun ToolPanelHost.buildGlowToolUi(body: LinearLayout, sel: CanvasLayer?
             modePills[gm] = pill
             modeRow.addView(pill)
         }
-        modeCard.addView(modeRow)
-        content.addView(modeCard)
+        content.addView(modeRow)
 
-        // 2. Color Section Card
-        val colorCard = lightingSectionCard("Color")
+        // Original Color / Gradient / Auto section directly without extra wrapper box
         addAutoColorGradientSection(
-            parent = colorCard,
+            parent = content,
             sectionKey = "layer_glow_color",
             modeHeading = "Glow Color",
             showEnableToggle = false,
@@ -446,23 +438,19 @@ internal fun ToolPanelHost.buildGlowToolUi(body: LinearLayout, sel: CanvasLayer?
                 updateGlow { it.copy(enabled = true, colorAuto = false, fillType = FillType.GRADIENT, gradient = g) }
             }
         )
-        content.addView(colorCard)
 
-        // 3. Glow Settings Section Card
-        val tuneCard = lightingSectionCard("Glow Settings")
-        addTzPhotoEditSlider(tuneCard, "radius", 1, 120, gl.radius.roundToInt().coerceIn(1, 120), { "${it}px" }) { v ->
+        addTzPhotoEditSlider(content, "radius", 1, 120, gl.radius.roundToInt().coerceIn(1, 120), { "${it}px" }) { v ->
             updateGlow { it.copy(enabled = true, radius = v.toFloat()) }
         }
-        addTzPhotoEditSlider(tuneCard, "spread", 0, 100, gl.spread.coerceIn(0, 100), { "$it%" }) { v ->
+        addTzPhotoEditSlider(content, "spread", 0, 100, gl.spread.coerceIn(0, 100), { "$it%" }) { v ->
             updateGlow { it.copy(enabled = true, spread = v) }
         }
-        addTzPhotoEditSlider(tuneCard, "intensity", 0, 100, gl.intensity.coerceIn(0, 100), { "$it%" }) { v ->
+        addTzPhotoEditSlider(content, "intensity", 0, 100, gl.intensity.coerceIn(0, 100), { "$it%" }) { v ->
             updateGlow { it.copy(enabled = true, intensity = v) }
         }
-        addTzPhotoEditSlider(tuneCard, "opacity", 0, 100, gl.opacity.coerceIn(0, 100), { "$it%" }) { v ->
+        addTzPhotoEditSlider(content, "opacity", 0, 100, gl.opacity.coerceIn(0, 100), { "$it%" }) { v ->
             updateGlow { it.copy(enabled = true, opacity = v) }
         }
-        content.addView(tuneCard)
     }
     return true
 }

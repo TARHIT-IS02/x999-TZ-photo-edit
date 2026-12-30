@@ -541,17 +541,28 @@ internal fun ToolPanelHost.buildGradCropToolUi(body: LinearLayout, sel: CanvasLa
 
         // Dial + Angle slider + clickable numeric badge
         val dialRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
             setPadding(0, dp(2), 0, dp(6))
         }
         angleDial = LightAngleDialView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(72), dp(72)).apply { marginEnd = dp(10) }
+            layoutParams = LinearLayout.LayoutParams(dp(84), dp(84)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                topMargin = dp(8)
+                bottomMargin = dp(2)
+            }
             angleDeg = (((initialCfg.angleDeg.roundToInt()) % 360) + 360) % 360
         }
         val dialRightCol = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
         val angleHeaderRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -617,8 +628,8 @@ internal fun ToolPanelHost.buildGradCropToolUi(body: LinearLayout, sel: CanvasLa
         angleDial.onAngleChanged = { raw ->
             applySnappedAngle(raw, angleDial)
         }
-        dialRow.addView(angleDial)
         dialRow.addView(dialRightCol)
+        dialRow.addView(angleDial)
         linearMirroredBox.addView(dialRow)
 
         startPosCtrl = addTzPhotoEditSlider(linearMirroredBox, "start position", 0, 100, initialCfg.startPos.coerceIn(0, 100), { "$it%" }) { v ->

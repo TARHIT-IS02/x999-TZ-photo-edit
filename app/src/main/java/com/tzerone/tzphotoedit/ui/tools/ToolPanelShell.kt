@@ -551,20 +551,31 @@ internal fun ToolPanelHost.addLightAngleControl(
         parent.addView(simRow)
     }
 
-    val dialRow = LinearLayout(context).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        setPadding(0, dp(4), 0, dp(4))
+    val dialCol = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        setPadding(0, dp(4), 0, dp(6))
+    }
+    val sliderCol = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
     }
     val dial = LightAngleDialView(context).apply {
-        layoutParams = LinearLayout.LayoutParams(dp(84), dp(84)).apply { marginEnd = dp(10) }
+        layoutParams = LinearLayout.LayoutParams(dp(88), dp(88)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            topMargin = dp(8)
+            bottomMargin = dp(4)
+        }
         angleDeg = initialAngle
     }
-    val rightCol = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-    }
-    val angleCtrl = addTzPhotoEditSlider(rightCol, "light angle", 0, 360, ((initialAngle % 360) + 360) % 360, { "${it}°" }) { v ->
+    val angleCtrl = addTzPhotoEditSlider(sliderCol, "light angle", 0, 360, ((initialAngle % 360) + 360) % 360, { "${it}°" }) { v ->
         dial.angleDeg = v
         onAngleChanged(v)
     }
@@ -573,13 +584,13 @@ internal fun ToolPanelHost.addLightAngleControl(
         onAngleChanged(deg)
     }
     if (initialLightIntensity != null && onIntensityChanged != null) {
-        addTzPhotoEditSlider(rightCol, "light intensity", 10, 100, initialLightIntensity.coerceIn(10, 100), { "$it%" }) { v ->
+        addTzPhotoEditSlider(sliderCol, "light intensity", 10, 100, initialLightIntensity.coerceIn(10, 100), { "$it%" }) { v ->
             onIntensityChanged(v)
         }
     }
-    dialRow.addView(dial)
-    dialRow.addView(rightCol)
-    parent.addView(dialRow)
+    dialCol.addView(sliderCol)
+    dialCol.addView(dial)
+    parent.addView(dialCol)
 }
 
 internal var pendingAutoEnableOnToolOpen: Boolean = false
