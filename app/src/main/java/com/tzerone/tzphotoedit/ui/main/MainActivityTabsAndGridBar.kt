@@ -1089,7 +1089,7 @@ internal fun MainActivity.showGridSlidersBottomPopup(initialTab: Int = 0) {
     // Helper: push live snap settings to stage
     fun updateSnap(transform: (com.tzerone.tzphotoedit.model.AppSettingsData) -> com.tzerone.tzphotoedit.model.AppSettingsData) {
         val next = AppSettingsStore.update(this, transform)
-        applyAppSettingsToStage(next)
+        applyAppSettingsImpl(next)
         project = project.copy(grid = project.grid.copy(snap = next.snapEnabled))
         binding.canvasStage.project = project
         binding.canvasStage.grid = project.grid
