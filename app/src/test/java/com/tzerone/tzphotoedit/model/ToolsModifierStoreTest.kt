@@ -25,7 +25,7 @@ class ToolsModifierStoreTest {
                 "stroke", "shadow", "Realistic Shadow", "inner shadow", "emboss", "reflection",
                 "shining", "glow", "relight", "blend",
                 "mask", "perspective", "3d rotate", "3d text", "3d shadow",
-                "pathfinder", "shape builder", "blend tool", "split grid", "Mirror Tool", "logo grid", "path", "to shape", "to image"
+                "pathfinder", "shape builder", "blend tool", "split grid", "Mirror Tool", "logo grid", "offset path", "to shape", "to image"
             ),
             ToolsModifierStore.defaultToolsFor(ToolArea.TEXT_SELECTED).map { it.label }
         )
@@ -60,7 +60,7 @@ class ToolsModifierStoreTest {
                 "to front", "to back", "layer up", "layer down",
                 "position", "relative position", "relative size", "fit size", "rotate", "padding", "radius",
                 "color", "eyedropper", "color palette", "texture", "stroke", "Grad Crop", "opacity",
-                "pathfinder", "shape builder", "blend tool", "path", "rotate copy", "split grid",
+                "pathfinder", "shape builder", "blend tool", "offset path", "rotate copy", "split grid",
                 "blur", "shadow", "Realistic Shadow", "inner shadow", "emboss", "reflection",
                 "shining", "glow", "relight", "rim light", "blend",
                 "mask", "perspective", "3d rotate", "3d shape", "3d shadow",
