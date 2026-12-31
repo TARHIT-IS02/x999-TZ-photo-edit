@@ -513,6 +513,7 @@ object VectorBooleanEngine {
             private set
 
         private val cellRegions = HashMap<Int, Region>()
+        private val sourceCurves = ArrayList<ShapeBuilderCurveRestorer.Curve>()
 
         fun canUndo(): Boolean = undoStack.isNotEmpty()
         fun canRedo(): Boolean = redoStack.isNotEmpty()
@@ -923,7 +924,7 @@ object VectorBooleanEngine {
                 val candidateCells = ArrayList<ShapeBuilderCell>(validFaces.size.coerceAtLeast(1))
                 if (topoHealthy) {
                     for (face in validFaces) {
-                        val facePath = buildPathFromExtractedFace(face)
+                        val facePath = ShapeBuilderCurveRestorer.buildPath(face, sourceCurves)
                         val b = RectF()
                         facePath.computeBounds(b, true)
                         if (facePath.isEmpty || b.width() < 0.8f || b.height() < 0.8f) continue
@@ -1041,16 +1042,21 @@ object VectorBooleanEngine {
             }
         }
 
-        fun cutWithPolyline(rawPoints: List<Pair<Float, Float>>, straightLine: Boolean = cutStraightMode): Boolean {
+        /**
+         * [invScale] = world units per screen pixel, so the finger tolerance stays the same at every zoom.
+         * Only the cells that the line really splits are rebuilt; all others stay untouched.
+         */
+        fun cutWithPolyline(
+            rawPoints: List<Pair<Float, Float>>,
+            straightLine: Boolean = cutStraightMode,
+            invScale: Float = 1f
+        ): Boolean {
             if (rawPoints.size < 2) return false
-            val activeCells = cells.filter { !it.deleted }
-            if (activeCells.isEmpty()) return false
-
             val rawPts = rawPoints.map { PlanarShapeBuilderMath.Pt(it.first.toDouble(), it.second.toDouble()) }
             val linePts = if (straightLine || rawPts.size == 2) {
                 listOf(rawPts.first(), rawPts.last())
             } else {
-                PlanarShapeBuilderMath.simplifyPolyline(rawPts, 1.1)
+                smoothOpenLine(PlanarShapeBuilderMath.simplifyPolyline(rawPts, 1.1 * invScale))
             }
             if (linePts.size < 2) return false
 
@@ -1058,81 +1064,84 @@ object VectorBooleanEngine {
             for (i in 0 until linePts.lastIndex) {
                 lineLen += hypot(linePts[i + 1].x - linePts[i].x, linePts[i + 1].y - linePts[i].y)
             }
-            if (lineLen < 4.0) return false
+            if (lineLen < 4.0 * invScale) return false
 
-            val closedInputs = ArrayList<PlanarShapeBuilderMath.ClosedInputPoly>(activeCells.size)
-            for (idx in activeCells.indices) {
-                val cell = activeCells[idx]
-                val rawRings = if (cell.rings.isNotEmpty()) cell.rings else flattenPathContours(cell.path, flatStepPx = 0.22f)
-                val rings = PlanarShapeBuilderMath.cleanAndFilterRings(rawRings, minArea = 1.0, minThickness = 0.2)
-                if (rings.isNotEmpty()) {
-                    closedInputs.add(
-                        PlanarShapeBuilderMath.ClosedInputPoly(
-                            ownerIndex = idx,
-                            color = cell.previewColor,
-                            rings = rings
-                        )
-                    )
+            val next = ArrayList<ShapeBuilderCell>(cells.size + 4)
+            var changed = false
+            for (cell in cells) {
+                val pieces = if (cell.deleted) emptyList() else splitCell(cell, linePts, 10.0 * invScale)
+                if (pieces.size < 2) {
+                    next.add(cell)
+                } else {
+                    next.addAll(pieces)
+                    changed = true
                 }
             }
-            if (closedInputs.isEmpty()) return false
-
-            // Snap/extend endpoints slightly if user lifted finger within 4px of a cell boundary
-            val adjustedLine = extendNearBoundaryEndpoints(linePts, closedInputs)
-
-            val faces = PlanarShapeBuilderMath.extractFaces(
-                closedPolys = closedInputs,
-                openPolylines = listOf(adjustedLine),
-                weldEps = 0.08
-            ).filter { f ->
-                val outer = PlanarShapeBuilderMath.cleanupPolygonRing(f.outer)
-                !PlanarShapeBuilderMath.isSliverOrDegenerateRing(outer, minArea = 1.2, minThickness = 0.2)
-            }
-            if (faces.size <= activeCells.size) return false
+            if (!changed) return false
 
             pushUndo()
-            val deletedCells = cells.filter { it.deleted }
-            val newCells = ArrayList<ShapeBuilderCell>(faces.size + deletedCells.size)
-            newCells.addAll(deletedCells)
-            for (f in faces) {
-                val outerClean = PlanarShapeBuilderMath.cleanupPolygonRing(f.outer)
-                val cleanHoles = PlanarShapeBuilderMath.cleanAndFilterRings(f.holes, minArea = 1.2, minThickness = 0.2)
-                val cleanFace = f.copy(outer = outerClean, holes = cleanHoles)
-                val parentCell = activeCells.getOrNull(f.topOwnerIndex) ?: activeCells.first()
-                val facePath = buildPathFromExtractedFace(cleanFace)
-                val b = RectF()
-                facePath.computeBounds(b, true)
-                if (b.width() < 0.8f || b.height() < 0.8f) continue
-                val faceRings = ArrayList<List<PlanarShapeBuilderMath.Pt>>(1 + cleanHoles.size).apply {
-                    add(outerClean)
-                    addAll(cleanHoles)
-                }
-                newCells.add(
-                    ShapeBuilderCell(
-                        id = nextCellId++,
-                        path = facePath,
-                        bounds = b,
-                        previewColor = parentCell.previewColor,
-                        templateLayer = parentCell.templateLayer,
-                        deleted = false,
-                        rings = faceRings,
-                        overrideColor = parentCell.overrideColor,
-                        fillNone = parentCell.fillNone,
-                        overrideStrokeEnabled = parentCell.overrideStrokeEnabled,
-                        overrideStrokeColor = parentCell.overrideStrokeColor,
-                        overrideStrokeWidth = parentCell.overrideStrokeWidth
-                    )
-                )
-            }
-            cells = newCells
+            cells = next
             hasEdited = true
             rebuildRegions()
             return true
         }
 
+        private fun splitCell(
+            cell: ShapeBuilderCell,
+            line: List<PlanarShapeBuilderMath.Pt>,
+            snapTol: Double
+        ): List<ShapeBuilderCell> {
+            val rawRings = if (cell.rings.isNotEmpty()) cell.rings else flattenPathContours(cell.path, flatStepPx = 0.22f)
+            val rings = PlanarShapeBuilderMath.cleanAndFilterRings(rawRings, minArea = 1.0, minThickness = 0.2)
+            if (rings.isEmpty()) return emptyList()
+            val input = listOf(
+                PlanarShapeBuilderMath.ClosedInputPoly(ownerIndex = 0, color = cell.previewColor, rings = rings)
+            )
+            fun facesWith(lines: List<List<PlanarShapeBuilderMath.Pt>>) =
+                PlanarShapeBuilderMath.extractFaces(closedPolys = input, openPolylines = lines, weldEps = 0.08)
+                    .filter { f ->
+                        val outer = PlanarShapeBuilderMath.cleanupPolygonRing(f.outer)
+                        !PlanarShapeBuilderMath.isSliverOrDegenerateRing(outer, minArea = 1.2, minThickness = 0.2)
+                    }
+            val faces = facesWith(listOf(extendNearBoundaryEndpoints(line, input, snapTol)))
+            if (faces.size < 2 || faces.size <= facesWith(emptyList()).size) return emptyList()
+
+            return faces.mapNotNull { f ->
+                val outer = PlanarShapeBuilderMath.cleanupPolygonRing(f.outer)
+                val holes = PlanarShapeBuilderMath.cleanAndFilterRings(f.holes, minArea = 1.2, minThickness = 0.2)
+                val path = ShapeBuilderCurveRestorer.buildPath(f.copy(outer = outer, holes = holes), sourceCurves)
+                val b = RectF()
+                path.computeBounds(b, true)
+                if (b.width() < 0.8f || b.height() < 0.8f) null
+                else cell.copy(id = nextCellId++, path = path, bounds = b, rings = listOf(outer) + holes)
+            }
+        }
+
+        /** Chaikin smoothing for freehand cuts; both sides of the cut share the same points. */
+        private fun smoothOpenLine(
+            pts: List<PlanarShapeBuilderMath.Pt>
+        ): List<PlanarShapeBuilderMath.Pt> {
+            var cur = pts
+            repeat(3) {
+                if (cur.size < 3) return cur
+                val out = ArrayList<PlanarShapeBuilderMath.Pt>(cur.size * 2)
+                out.add(cur.first())
+                for (i in 0 until cur.lastIndex) {
+                    val a = cur[i]
+                    val b = cur[i + 1]
+                    out.add(PlanarShapeBuilderMath.Pt(a.x * 0.75 + b.x * 0.25, a.y * 0.75 + b.y * 0.25))
+                    out.add(PlanarShapeBuilderMath.Pt(a.x * 0.25 + b.x * 0.75, a.y * 0.25 + b.y * 0.75))
+                }
+                out.add(cur.last())
+                cur = out
+            }
+            return cur
+        }
+
         private fun extendNearBoundaryEndpoints(
             pts: List<PlanarShapeBuilderMath.Pt>,
-            polys: List<PlanarShapeBuilderMath.ClosedInputPoly>
+            polys: List<PlanarShapeBuilderMath.ClosedInputPoly>,
+            snapTol: Double
         ): List<PlanarShapeBuilderMath.Pt> {
             if (pts.size < 2) return pts
             val mutable = pts.toMutableList()
@@ -1141,16 +1150,16 @@ object VectorBooleanEngine {
             val dx0 = p0.x - p1.x
             val dy0 = p0.y - p1.y
             val len0 = hypot(dx0, dy0)
-            if (len0 > 1e-3 && isNearAnyEdge(p0, polys, 4.0)) {
-                mutable[0] = PlanarShapeBuilderMath.Pt(p0.x + (dx0 / len0) * 4.5, p0.y + (dy0 / len0) * 4.5)
+            if (len0 > 1e-3 && isNearAnyEdge(p0, polys, snapTol)) {
+                mutable[0] = PlanarShapeBuilderMath.Pt(p0.x + (dx0 / len0) * (snapTol + 0.5), p0.y + (dy0 / len0) * (snapTol + 0.5))
             }
             val pn = mutable[mutable.lastIndex]
             val prev = mutable[mutable.lastIndex - 1]
             val dxn = pn.x - prev.x
             val dyn = pn.y - prev.y
             val lenn = hypot(dxn, dyn)
-            if (lenn > 1e-3 && isNearAnyEdge(pn, polys, 4.0)) {
-                mutable[mutable.lastIndex] = PlanarShapeBuilderMath.Pt(pn.x + (dxn / lenn) * 4.5, pn.y + (dyn / lenn) * 4.5)
+            if (lenn > 1e-3 && isNearAnyEdge(pn, polys, snapTol)) {
+                mutable[mutable.lastIndex] = PlanarShapeBuilderMath.Pt(pn.x + (dxn / lenn) * (snapTol + 0.5), pn.y + (dyn / lenn) * (snapTol + 0.5))
             }
             return mutable
         }
@@ -1324,6 +1333,7 @@ object VectorBooleanEngine {
                 val closedInputs = ArrayList<PlanarShapeBuilderMath.ClosedInputPoly>(valid.size)
                 val closedLayerRefs = ArrayList<Pair<CanvasLayer, Int>>(valid.size)
                 val openPolylines = ArrayList<List<PlanarShapeBuilderMath.Pt>>()
+                val curves = ArrayList<ShapeBuilderCurveRestorer.Curve>()
                 val openMeta = ArrayList<Triple<CanvasLayer, Int, Float>>()
                 val totalBounds = RectF()
                 val tmpB = RectF()
@@ -1332,6 +1342,7 @@ object VectorBooleanEngine {
                 for (layer in valid) {
                     val p = extractWorldVectorPath(context, layer)
                     if (p.isEmpty) continue
+                    curves.addAll(ShapeBuilderCurveRestorer.collect(p))
                     p.computeBounds(tmpB, true)
                     if (!hasAnyBounds) {
                         totalBounds.set(tmpB)
@@ -1435,6 +1446,8 @@ object VectorBooleanEngine {
                     clipRegion = clip
                 )
 
+                session.sourceCurves.addAll(curves)
+
                 for (face in faces) {
                     val outerClean = PlanarShapeBuilderMath.cleanupPolygonRing(face.outer)
                     if (PlanarShapeBuilderMath.isSliverOrDegenerateRing(outerClean, minArea = 0.25, minThickness = 0.12)) {
@@ -1443,7 +1456,7 @@ object VectorBooleanEngine {
                     val cleanHoles = PlanarShapeBuilderMath.cleanAndFilterRings(face.holes, minArea = 0.25, minThickness = 0.12)
                     val cleanFace = face.copy(outer = outerClean, holes = cleanHoles)
                     val ref = closedLayerRefs.getOrNull(face.topOwnerIndex) ?: closedLayerRefs.first()
-                    val cellPath = buildPathFromExtractedFace(cleanFace)
+                    val cellPath = ShapeBuilderCurveRestorer.buildPath(cleanFace, session.sourceCurves)
                     val cb = RectF()
                     cellPath.computeBounds(cb, true)
                     if (cb.width() < 1f || cb.height() < 1f) continue

@@ -602,8 +602,9 @@ internal class StageOverlayRenderer {
     fun drawShapeBuilderOverlay(
         canvas: Canvas,
         session: VectorBooleanEngine.ShapeBuilderSession,
-        invScale: Float
-    ) = drawShapeBuilderOverlayImpl(canvas, session, invScale)
+        invScale: Float,
+        density: Float = 1f
+    ) = drawShapeBuilderOverlayImpl(canvas, session, invScale, density)
     fun drawArtboardFrames(
         canvas: Canvas,
         artboards: List<ArtboardState>,

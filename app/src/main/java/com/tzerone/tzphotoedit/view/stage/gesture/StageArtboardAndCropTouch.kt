@@ -110,7 +110,7 @@ internal fun CanvasStageView.handleShapeBuilderTouchImpl(event: MotionEvent, px:
                 } else {
                     sess.dragTrailPoints.add(px to py)
                 }
-                sess.cutWithPolyline(sess.dragTrailPoints, straightLine = sess.cutStraightMode)
+                sess.cutWithPolyline(sess.dragTrailPoints, straightLine = sess.cutStraightMode, invScale = invScale)
             } else {
                 for (hitCell in sess.findCellsAlongSegment(sbLastProjX, sbLastProjY, px, py, invScale)) {
                     sess.highlightedCellIds.add(hitCell.id)

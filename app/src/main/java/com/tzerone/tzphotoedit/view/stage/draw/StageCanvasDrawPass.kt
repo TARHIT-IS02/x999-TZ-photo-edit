@@ -372,7 +372,7 @@ internal fun CanvasStageView.onDrawImpl(canvas: Canvas) {
     }
     val sbSess = shapeBuilderSession
     if (toolMode == StageToolMode.SHAPE_BUILDER && sbSess != null) {
-        overlayRenderer.drawShapeBuilderOverlay(canvas, sbSess, uiInvScale)
+        overlayRenderer.drawShapeBuilderOverlay(canvas, sbSess, invScale, resources.displayMetrics.density)
     } else if (toolMode == StageToolMode.SHAPER && shaperStrokePoints.size >= 2) {
         overlayRenderer.drawShaperStrokeOverlay(canvas, shaperStrokePoints, uiInvScale)
     } else if (toolMode == StageToolMode.VECTOR_PAINT && vectorLivePoints.size >= 1) {

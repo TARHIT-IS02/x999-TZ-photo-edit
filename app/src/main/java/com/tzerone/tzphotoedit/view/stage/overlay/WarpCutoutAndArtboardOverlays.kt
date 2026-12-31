@@ -11,6 +11,7 @@ import com.tzerone.tzphotoedit.engine.LayerTransformMath.StageHandleHit
 import com.tzerone.tzphotoedit.engine.MultiSelectAndArtboardMath
 import com.tzerone.tzphotoedit.engine.radialRepeatConfig
 import com.tzerone.tzphotoedit.engine.ShapeBuilderMode
+import com.tzerone.tzphotoedit.engine.render.ShapeBuilderOverlayRenderer
 import com.tzerone.tzphotoedit.engine.VectorBooleanEngine
 import com.tzerone.tzphotoedit.engine.WarpEngine
 import com.tzerone.tzphotoedit.model.AppDefaults
@@ -401,14 +402,17 @@ internal fun StageOverlayRenderer.drawMarqueeOverlayImpl(canvas: Canvas, rect: R
 internal fun StageOverlayRenderer.drawShapeBuilderOverlayImpl(
         canvas: Canvas,
         session: VectorBooleanEngine.ShapeBuilderSession,
-        invScale: Float
+        invScale: Float,
+        density: Float = 1f
     ) {
     val isSubtract = session.mode == ShapeBuilderMode.SUBTRACT
     val isCut = session.mode == ShapeBuilderMode.CUT
+    val viewScale = 1f / invScale.coerceAtLeast(1e-4f)
+    val uiInvScale = invScale * density
     val accent = when {
         isSubtract -> Color.parseColor("#EF4444")
         isCut -> Color.parseColor("#0D9488")
-        else -> Color.parseColor("#4B5563")
+        else -> Color.parseColor("#475569")
     }
     for (cell in session.cells) {
         if (cell.deleted) continue
@@ -416,20 +420,6 @@ internal fun StageOverlayRenderer.drawShapeBuilderOverlayImpl(
         if (!cell.fillNone && Color.alpha(cell.previewColor) > 0) {
             sbCellFillPaint.color = cell.previewColor
             canvas.drawPath(cell.path, sbCellFillPaint)
-        }
-        if (isHi) {
-            // Adobe Illustrator Shape Builder checkerboard/dotted mesh highlight
-            sbCellFillPaint.color = Color.argb(56, Color.red(accent), Color.green(accent), Color.blue(accent))
-            canvas.drawPath(cell.path, sbCellFillPaint)
-            val meshDotColor = Color.argb(190, Color.red(accent), Color.green(accent), Color.blue(accent))
-            canvas.drawPath(cell.path, getShapeBuilderMeshPaint(meshDotColor))
-            sbCellStrokePaint.color = accent
-            sbCellStrokePaint.strokeWidth = 2.8f * invScale
-            sbCellStrokePaint.pathEffect = null
-        } else {
-            sbCellStrokePaint.color = if (isCut) Color.argb(225, 13, 148, 136) else Color.argb(225, 226, 232, 240)
-            sbCellStrokePaint.strokeWidth = 1.6f * invScale
-            sbCellStrokePaint.pathEffect = getCachedCutoutDash(invScale, 0f)
         }
         val effStroke = when (val tl = cell.templateLayer) {
             is ShapeLayer -> tl.stroke
@@ -458,9 +448,24 @@ internal fun StageOverlayRenderer.drawShapeBuilderOverlayImpl(
             sbShapeStrokePaint.pathEffect = null
             canvas.drawPath(cell.path, sbShapeStrokePaint)
         }
-        selShadowPaint.strokeWidth = 2.2f * invScale
-        canvas.drawPath(cell.path, selShadowPaint)
-        canvas.drawPath(cell.path, sbCellStrokePaint)
+        if (isHi) {
+            // Adobe Illustrator-grade constant-screen-scale mesh/net highlight
+            ShapeBuilderOverlayRenderer.drawSelection(
+                canvas = canvas,
+                path = cell.path,
+                viewScale = viewScale,
+                density = density,
+                subtract = isSubtract,
+                pattern = ShapeBuilderOverlayRenderer.Pattern.NET
+            )
+        } else {
+            sbCellStrokePaint.color = if (isCut) Color.argb(225, 13, 148, 136) else Color.argb(225, 226, 232, 240)
+            sbCellStrokePaint.strokeWidth = 1.4f * uiInvScale
+            sbCellStrokePaint.pathEffect = getCachedCutoutDash(uiInvScale, 0f)
+            selShadowPaint.strokeWidth = 2.0f * uiInvScale
+            canvas.drawPath(cell.path, selShadowPaint)
+            canvas.drawPath(cell.path, sbCellStrokePaint)
+        }
     }
     sbCellStrokePaint.pathEffect = null
 
@@ -519,23 +524,32 @@ internal fun StageOverlayRenderer.drawShapeBuilderOverlayImpl(
 
     val trail = session.dragTrailPoints
     if (trail.size >= 2) {
-        tempPath.reset()
-        tempPath.moveTo(trail[0].first, trail[0].second)
-        for (i in 1 until trail.size) {
-            tempPath.lineTo(trail[i].first, trail[i].second)
-        }
-        sbTrailPaint.color = Color.argb(185, 255, 255, 255)
-        sbTrailPaint.strokeWidth = (if (isCut) 6f else 7f) * invScale
-        canvas.drawPath(tempPath, sbTrailPaint)
-        sbTrailPaint.color = accent
-        sbTrailPaint.strokeWidth = (if (isCut) 3.4f else 4f) * invScale
-        sbTrailPaint.pathEffect = if (isCut) getCachedCutoutDash(invScale, 0f) else null
-        canvas.drawPath(tempPath, sbTrailPaint)
-        sbTrailPaint.pathEffect = null
         if (isCut) {
-            val endR = 5.5f * invScale
+            tempPath.reset()
+            tempPath.moveTo(trail[0].first, trail[0].second)
+            for (i in 1 until trail.size) {
+                tempPath.lineTo(trail[i].first, trail[i].second)
+            }
+            sbTrailPaint.color = Color.argb(200, 255, 255, 255)
+            sbTrailPaint.strokeWidth = 5f * uiInvScale
+            sbTrailPaint.pathEffect = null
+            canvas.drawPath(tempPath, sbTrailPaint)
+            sbTrailPaint.color = accent
+            sbTrailPaint.strokeWidth = 2.6f * uiInvScale
+            sbTrailPaint.pathEffect = getCachedCutoutDash(uiInvScale, 0f)
+            canvas.drawPath(tempPath, sbTrailPaint)
+            sbTrailPaint.pathEffect = null
+            val endR = 4.5f * uiInvScale
             canvas.drawCircle(trail.first().first, trail.first().second, endR, handleFillPaint)
             canvas.drawCircle(trail.last().first, trail.last().second, endR, handleFillPaint)
+        } else {
+            ShapeBuilderOverlayRenderer.drawTrail(
+                canvas = canvas,
+                points = trail,
+                viewScale = viewScale,
+                density = density,
+                subtract = isSubtract
+            )
         }
     }
 }
