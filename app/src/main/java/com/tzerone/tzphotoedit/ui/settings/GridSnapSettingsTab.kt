@@ -151,19 +151,23 @@ internal fun buildGridSnapSettingsTab(
             normalToggleCard,
             "Normal Grid",
             "Enable standard grid overlay",
-            curGrid.enabled && !curAppSettings.advancedGridTool,
+            !curAppSettings.advancedGridTool,
             false
         ) { checked ->
             if (!ui.syncingGridUi) {
+                // Always keep one grid mode active: turning Normal OFF auto-enables Advance Grid
+                val enableAdv = !checked
                 val updatedS = AppSettingsStore.update(context) {
-                    it.copy(advancedGridTool = if (checked) false else it.advancedGridTool)
+                    it.copy(advancedGridTool = enableAdv)
                 }
-                val nextG = callbacks.getProject().grid.copy(enabled = checked)
+                val nextG = callbacks.getProject().grid.copy(enabled = true)
                 callbacks.onSettingsChanged(updatedS)
                 callbacks.onUpdateGrid(nextG, false)
                 ui.syncingGridUi = true
-                swEnableAdvEngine.setCheckedSilently(nextG.enabled && updatedS.advancedGridTool)
+                swGridOverlay.setCheckedSilently(!updatedS.advancedGridTool)
+                swEnableAdvEngine.setCheckedSilently(updatedS.advancedGridTool)
                 ui.syncingGridUi = false
+                syncAdvanceGridUi(updatedS, nextG)
             }
         }
         normalContainer.addView(normalToggleCard)
@@ -905,17 +909,21 @@ internal fun buildGridSnapSettingsTab(
             advanceToggleCard,
             "Advance Grid",
             "Enable 9-mode Advance Grid",
-            curGrid.enabled && curAppSettings.advancedGridTool,
+            curAppSettings.advancedGridTool,
             false
         ) { checked ->
             if (!ui.syncingGridUi) {
-                val updated = AppSettingsStore.update(context) { it.copy(advancedGridTool = checked) }
-                val nextG = callbacks.getProject().grid.copy(enabled = checked)
+                // Always keep one grid mode active: turning Advance OFF auto-enables Normal Grid
+                val enableAdv = checked
+                val updated = AppSettingsStore.update(context) { it.copy(advancedGridTool = enableAdv) }
+                val nextG = callbacks.getProject().grid.copy(enabled = true)
                 callbacks.onSettingsChanged(updated)
                 callbacks.onUpdateGrid(nextG, false)
                 ui.syncingGridUi = true
-                swGridOverlay.setCheckedSilently(nextG.enabled && !updated.advancedGridTool)
+                swEnableAdvEngine.setCheckedSilently(updated.advancedGridTool)
+                swGridOverlay.setCheckedSilently(!updated.advancedGridTool)
                 ui.syncingGridUi = false
+                syncAdvanceGridUi(updated, nextG)
             }
         }
         advanceContainer.addView(advanceToggleCard)
@@ -1400,7 +1408,7 @@ internal fun buildGridSnapSettingsTab(
             val cfg = g.advancedGrid.normalized()
             val ab = callbacks.getProject().activeArtboard()
             tvAdvInfoPill.text = AdvancedGridMath.formatInfoLabel(ab.width.toFloat(), ab.height.toFloat(), cfg)
-            swEnableAdvEngine.setCheckedSilently(g.enabled && s.advancedGridTool)
+            swEnableAdvEngine.setCheckedSilently(s.advancedGridTool)
             swAdvShowGrid.setCheckedSilently(g.enabled)
             swAdvRulers.setCheckedSilently(cfg.rulers)
             currentAdvMode = cfg.mode
@@ -1458,7 +1466,7 @@ internal fun buildGridSnapSettingsTab(
 
     val syncFromState: (AppSettingsData, GridState) -> Unit = { s, g ->
         syncGuidesCardUi(g)
-        swGridOverlay.setCheckedSilently(g.enabled && !s.advancedGridTool)
+        swGridOverlay.setCheckedSilently(!s.advancedGridTool)
         swCustomGuides.setCheckedSilently(g.showGuides)
         setGridSizeSlider(g.size)
         setGridOpacitySlider(g.opacity)

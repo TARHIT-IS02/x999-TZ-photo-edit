@@ -265,11 +265,11 @@
                 android:visibility="gone" />
         </LinearLayout>
 
-        <!-- Mixed TZ Photo Edit + HTML Floating Grid Bar (bottom of workingArea when Grid is ON) -->
+        <!-- Compact pill Floating Grid Bar matching reference: [ Magnet | Grid+Gear ] -->
         <HorizontalScrollView
             android:id="@+id/floatingGridBar"
             android:layout_width="wrap_content"
-            android:layout_height="40dp"
+            android:layout_height="46dp"
             android:layout_gravity="bottom|center_horizontal"
             android:layout_marginHorizontal="12dp"
             android:layout_marginBottom="62dp"
@@ -283,35 +283,37 @@
                 android:layout_height="match_parent"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="6dp">
+                android:paddingHorizontal="10dp">
 
                 <ImageButton
                     android:id="@+id/btnGridMagnet"
-                    android:layout_width="34dp"
-                    android:layout_height="30dp"
+                    android:layout_width="38dp"
+                    android:layout_height="36dp"
                     android:layout_marginHorizontal="2dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="Magnet Snap"
                     android:padding="5dp"
                     android:scaleType="centerInside"
                     android:src="@drawable/ic_magnet" />
 
-                <ImageButton
-                    android:id="@+id/btnGridEditToggle"
-                    android:layout_width="34dp"
-                    android:layout_height="30dp"
-                    android:layout_marginHorizontal="2dp"
-                    android:contentDescription="Grid Edit Mode"
-                    android:padding="5dp"
-                    android:scaleType="centerInside"
-                    android:src="@drawable/ic_grid" />
-
                 <View
                     android:id="@+id/gridEditDivider"
                     android:layout_width="1dp"
-                    android:layout_height="20dp"
-                    android:layout_marginHorizontal="4dp"
+                    android:layout_height="22dp"
+                    android:layout_marginHorizontal="8dp"
                     android:background="#CBD5E1"
-                    android:visibility="gone" />
+                    android:visibility="visible" />
+
+                <ImageButton
+                    android:id="@+id/btnGridEditToggle"
+                    android:layout_width="38dp"
+                    android:layout_height="36dp"
+                    android:layout_marginHorizontal="2dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Grid Settings"
+                    android:padding="4dp"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_grid_settings" />
 
                 <LinearLayout
                     android:id="@+id/gridEditControlsGroup"
@@ -355,12 +357,6 @@
                         android:textStyle="bold"
                         android:visibility="gone" />
 
-                    <View
-                        android:layout_width="1dp"
-                        android:layout_height="18dp"
-                        android:layout_marginHorizontal="3dp"
-                        android:background="#4094A3B8" />
-
                     <TextView
                         android:id="@+id/btnGridAddV"
                         android:layout_width="wrap_content"
@@ -394,12 +390,6 @@
                         android:textSize="12sp"
                         android:textStyle="bold"
                         android:visibility="gone" />
-
-                    <View
-                        android:layout_width="1dp"
-                        android:layout_height="18dp"
-                        android:layout_marginHorizontal="3dp"
-                        android:background="#4094A3B8" />
 
                     <TextView
                         android:id="@+id/btnGridPos"
@@ -441,9 +431,9 @@
                         android:layout_height="30dp"
                         android:layout_marginHorizontal="2dp"
                         android:contentDescription="Grid Settings"
-                        android:padding="5dp"
+                        android:padding="4dp"
                         android:scaleType="centerInside"
-                        android:src="@drawable/ic_settings" />
+                        android:src="@drawable/ic_grid_settings" />
                 </LinearLayout>
             </LinearLayout>
         </HorizontalScrollView>

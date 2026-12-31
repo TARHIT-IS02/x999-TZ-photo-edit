@@ -335,8 +335,7 @@ internal fun MainActivity.setupFloatingGridBarImpl() {
         saveAutoSave()
     }
     binding.btnGridEditToggle.setOnClickListener {
-        binding.canvasStage.gridEditMode = !binding.canvasStage.gridEditMode
-        syncFloatingGridBar()
+        showGridSlidersBottomPopup()
     }
     binding.btnGridAddH.setOnClickListener {
         binding.canvasStage.addGuide(horizontal = true)
@@ -408,21 +407,21 @@ internal fun MainActivity.syncFloatingGridBarImpl() {
     binding.floatingGridBar.visibility = if (showBar) View.VISIBLE else View.GONE
     if (!showBar) return
 
-    binding.floatingGridBarCard.background = ThemeManager.floatingBarDrawable(this, dark, 14)
+    binding.floatingGridBarCard.background = ThemeManager.floatingBarDrawable(this, dark, 23)
     binding.gridEditDivider.setBackgroundColor(ThemeManager.dividerColor(dark))
+    binding.gridEditDivider.visibility = View.VISIBLE
 
     val snapOn = project.grid.snap
     val editOn = binding.canvasStage.gridEditMode
     val txtPri = ThemeManager.textPrimary(dark)
     val danger = ThemeManager.dangerColor(dark)
 
-    binding.btnGridMagnet.background = if (snapOn) makeGridBlueActiveDrawable() else null
+    binding.btnGridMagnet.background = null
     binding.btnGridMagnet.setColorFilter(if (snapOn) blue else txtPri)
 
-    binding.btnGridEditToggle.background = if (editOn) makeGridBlueActiveDrawable() else null
-    binding.btnGridEditToggle.setColorFilter(if (editOn) blue else txtPri)
+    binding.btnGridEditToggle.background = null
+    binding.btnGridEditToggle.setColorFilter(txtPri)
 
-    binding.gridEditDivider.visibility = if (editOn) View.VISIBLE else View.GONE
     binding.gridEditControlsGroup.visibility = if (editOn) View.VISIBLE else View.GONE
 
     if (editOn) {
@@ -868,11 +867,11 @@ internal fun MainActivity.showGridSlidersBottomPopup(initialTab: Int = 0) {
     hdr.addView(btnClose)
     card.addView(hdr)
 
-    // Segmented section tab strip: Count | Position/Mode | Snap | Style
+    // Segmented section tab strip: Count | Position/Mode | Snap | Style | Switch
     val tabLabels = if (advOn) {
-        listOf("Count", "Mode", "Snap", "Style")
+        listOf("Count", "Mode", "Snap", "Style", "Switch")
     } else {
-        listOf("Count", "Position", "Snap", "Style")
+        listOf("Count", "Position", "Snap", "Style", "Switch")
     }
     val tabBar = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -896,7 +895,7 @@ internal fun MainActivity.showGridSlidersBottomPopup(initialTab: Int = 0) {
         isVerticalScrollBarEnabled = false
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(235)
+            dp(255)
         )
     }
     val bodyStack = LinearLayout(this).apply {
@@ -925,11 +924,11 @@ internal fun MainActivity.showGridSlidersBottomPopup(initialTab: Int = 0) {
     tabLabels.forEachIndexed { idx, label ->
         val tv = TextView(this).apply {
             text = label
-            textSize = 12f
+            textSize = 11.5f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             isSingleLine = true
-            setPadding(dp(4), dp(8), dp(4), dp(8))
+            setPadding(dp(2), dp(8), dp(2), dp(8))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 if (idx != tabLabels.lastIndex) marginEnd = dp(3)
             }
@@ -1038,14 +1037,15 @@ internal fun MainActivity.showGridSlidersBottomPopup(initialTab: Int = 0) {
         }
         fun makeStepBtn(symbol: String, delta: Int) = TextView(this).apply {
             text = symbol
-            textSize = 14f
+            textSize = 16f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(txtPri)
             gravity = Gravity.CENTER
             isEnabled = enabled
-            background = ThemeManager.pillDrawable(this@showGridSlidersBottomPopup, dark, active = false, radiusDp = 8)
-            layoutParams = LinearLayout.LayoutParams(dp(32), dp(28)).apply {
-                if (delta < 0) marginEnd = dp(4) else marginStart = dp(4)
+            background = ThemeManager.circleButtonDrawable(this@showGridSlidersBottomPopup, dark)
+            ThemeManager.styleOutlineCircleView(this)
+            layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply {
+                if (delta < 0) marginEnd = dp(6) else marginStart = dp(6)
             }
             setOnClickListener {
                 if (!enabled) return@setOnClickListener
@@ -1085,6 +1085,7 @@ internal fun MainActivity.showGridSlidersBottomPopup(initialTab: Int = 0) {
     val secPosOrMode = sectionContainers[1]
     val secSnap = sectionContainers[2]
     val secStyle = sectionContainers[3]
+    val secSwitch = sectionContainers[4]
 
     // Helper: push live snap settings to stage
     fun updateSnap(transform: (com.tzerone.tzphotoedit.model.AppSettingsData) -> com.tzerone.tzphotoedit.model.AppSettingsData) {
@@ -1110,6 +1111,109 @@ internal fun MainActivity.showGridSlidersBottomPopup(initialTab: Int = 0) {
         requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
         setContentView(card)
         setCanceledOnTouchOutside(true)
+    }
+
+    // Helper: switch cleanly between Normal Grid and Advance Grid without ever losing grid lines
+    fun switchGridMode(toAdvance: Boolean) {
+        cachedAdvancedGridTool = toAdvance
+        val nextGrid = project.grid.copy(enabled = true)
+        project = project.copy(grid = nextGrid)
+        binding.canvasStage.advancedGridTool = toAdvance
+        binding.canvasStage.project = project
+        binding.canvasStage.grid = nextGrid
+        val updated = AppSettingsStore.update(this) { it.copy(advancedGridTool = toAdvance) }
+        applyAppSettingsImpl(updated)
+        syncGridOverlayState()
+        syncFloatingGridBar()
+        dlg.dismiss()
+        showGridSlidersBottomPopup(initialTab = 4)
+    }
+
+    // Populate dedicated Switch section (5th tab)
+    run {
+        secSwitch.addView(TextView(this).apply {
+            text = "GRID MODE"
+            textSize = 10.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(txtSec)
+            letterSpacing = 0.06f
+            setPadding(dp(2), dp(2), dp(2), dp(8))
+        })
+        val switchCardRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+        }
+        fun makeModeChoiceCard(icon: String, title: String, subtitle: String, isActive: Boolean, marginEndDp: Int, onClick: () -> Unit): LinearLayout {
+            return LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(10), dp(14), dp(10), dp(14))
+                background = ThemeManager.pillDrawable(this@showGridSlidersBottomPopup, dark, active = isActive, radiusDp = 12)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (marginEndDp > 0) marginEnd = dp(marginEndDp)
+                }
+                addView(TextView(this@showGridSlidersBottomPopup).apply {
+                    text = icon
+                    textSize = 20f
+                    gravity = Gravity.CENTER
+                    setTextColor(if (isActive) ThemeManager.accentBlue(dark) else txtSec)
+                })
+                addView(TextView(this@showGridSlidersBottomPopup).apply {
+                    text = title
+                    textSize = 12.5f
+                    typeface = Typeface.DEFAULT_BOLD
+                    gravity = Gravity.CENTER
+                    isSingleLine = true
+                    setTextColor(if (isActive) txtPri else txtSec)
+                    setPadding(0, dp(4), 0, dp(2))
+                })
+                addView(TextView(this@showGridSlidersBottomPopup).apply {
+                    text = subtitle
+                    textSize = 10f
+                    gravity = Gravity.CENTER
+                    isSingleLine = true
+                    setTextColor(txtSec)
+                })
+                setOnClickListener { if (!isActive) onClick() }
+            }
+        }
+        switchCardRow.addView(
+            makeModeChoiceCard("▦", "Normal Grid", if (!advOn) "Active" else "Tap to switch", !advOn, 8) {
+                switchGridMode(false)
+            }
+        )
+        switchCardRow.addView(
+            makeModeChoiceCard("⊞", "Advance Grid", if (advOn) "Active" else "Tap to switch", advOn, 0) {
+                switchGridMode(true)
+            }
+        )
+        secSwitch.addView(switchCardRow)
+
+        secSwitch.addView(TextView(this).apply {
+            text = if (advOn) "Switch to Normal Grid" else "Switch to Advance Grid"
+            textSize = 12.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(txtPri)
+            gravity = Gravity.CENTER
+            background = ThemeManager.pillDrawable(this@showGridSlidersBottomPopup, dark, active = true, radiusDp = 10)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+            setOnClickListener { switchGridMode(!advOn) }
+        })
+
+        secSwitch.addView(TextView(this).apply {
+            text = "One grid mode always stays active so guide lines never disappear."
+            textSize = 11f
+            setTextColor(txtSec)
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(2), dp(8), dp(2))
+        })
     }
 
     if (advOn) {
@@ -1172,42 +1276,40 @@ internal fun MainActivity.showGridSlidersBottomPopup(initialTab: Int = 0) {
         }
         secCount.addView(presetRow)
 
-        // Section 2: Mode (9-mode quick grid)
+        // Section 2: Mode (9-mode symmetrical icon grid matching Settings)
         val modes = listOf(
-            "Symmetrical" to com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_DIVISIONS,
-            "Pixel Size" to com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_SIZE,
-            "Isometric" to com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_ISOMETRIC,
-            "Golden" to com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_GOLDEN,
-            "Radial" to com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_RADIAL,
-            "Hex" to com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_HEX,
-            "Fibonacci" to com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_FIBONACCI,
-            "Perspective" to com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_PERSPECTIVE,
-            "Swiss" to com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_SWISS
+            Triple("▦", "Symmetrical", com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_DIVISIONS),
+            Triple("⊞", "Pixel Size", com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_SIZE),
+            Triple("△", "Isometric", com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_ISOMETRIC),
+            Triple("φ", "Golden φ", com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_GOLDEN),
+            Triple("◎", "Radial Polar", com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_RADIAL),
+            Triple("⬡", "Hexagonal", com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_HEX),
+            Triple("ƒ", "Fibonacci", com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_FIBONACCI),
+            Triple("⌖", "Perspective", com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_PERSPECTIVE),
+            Triple("⌸", "Swiss", com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_SWISS)
         )
-        val modeViews = ArrayList<Pair<String, TextView>>()
+        val modeViews = ArrayList<Triple<String, LinearLayout, Pair<TextView, TextView>>>(9)
         fun refreshModePills(activeMode: String) {
-            for ((mId, tv) in modeViews) {
+            for ((mId, cell, tvs) in modeViews) {
                 val on = mId == activeMode
-                tv.background = ThemeManager.pillDrawable(this, dark, active = on, radiusDp = 9)
-                tv.setTextColor(if (on) txtPri else txtSec)
+                cell.background = ThemeManager.pillDrawable(this, dark, active = on, radiusDp = 10)
+                tvs.first.setTextColor(if (on) ThemeManager.accentBlue(dark) else txtPri)
+                tvs.second.setTextColor(if (on) txtPri else txtSec)
             }
         }
-        modes.chunked(3).forEach { chunk ->
+        modes.chunked(3).forEachIndexed { rowIdx, chunk ->
             val r = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(6) }
+                ).apply { bottomMargin = if (rowIdx < 2) dp(6) else 0 }
             }
-            chunk.forEachIndexed { idx, (label, mId) ->
-                val tv = TextView(this).apply {
-                    text = label
-                    textSize = 11.5f
-                    typeface = Typeface.DEFAULT_BOLD
+            chunk.forEachIndexed { idx, (iconTxt, label, mId) ->
+                val cell = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
-                    isSingleLine = true
-                    setPadding(dp(4), dp(12), dp(4), dp(12))
+                    setPadding(dp(4), dp(10), dp(4), dp(10))
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                         if (idx != chunk.lastIndex) marginEnd = dp(6)
                     }
@@ -1216,8 +1318,23 @@ internal fun MainActivity.showGridSlidersBottomPopup(initialTab: Int = 0) {
                         refreshModePills(mId)
                     }
                 }
-                modeViews.add(mId to tv)
-                r.addView(tv)
+                val tvIc = TextView(this).apply {
+                    text = iconTxt
+                    textSize = 16f
+                    gravity = Gravity.CENTER
+                }
+                val tvLbl = TextView(this).apply {
+                    text = label
+                    textSize = 10.5f
+                    typeface = Typeface.DEFAULT_BOLD
+                    gravity = Gravity.CENTER
+                    isSingleLine = true
+                    setPadding(0, dp(3), 0, 0)
+                }
+                cell.addView(tvIc)
+                cell.addView(tvLbl)
+                modeViews.add(Triple(mId, cell, tvIc to tvLbl))
+                r.addView(cell)
             }
             secPosOrMode.addView(r)
         }
@@ -1231,27 +1348,7 @@ internal fun MainActivity.showGridSlidersBottomPopup(initialTab: Int = 0) {
         addToggleRowTo(secStyle, "Diagonals (X)", cfg0.diagonals) { c -> commitAdv { it.copy(diagonals = c) } }
         addToggleRowTo(secStyle, "Outer Border", cfg0.border) { c -> commitAdv { it.copy(border = c) } }
         addToggleRowTo(secStyle, "Safe Margin (5%)", cfg0.safeMargin) { c -> commitAdv { it.copy(safeMargin = c) } }
-        secStyle.addView(TextView(this).apply {
-            text = "Switch to Normal Grid"
-            textSize = 12f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(txtPri)
-            gravity = Gravity.CENTER
-            background = ThemeManager.pillDrawable(this@showGridSlidersBottomPopup, dark, active = true, radiusDp = 10)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(4) }
-            setOnClickListener {
-                cachedAdvancedGridTool = false
-                AppSettingsStore.update(this@showGridSlidersBottomPopup) { it.copy(advancedGridTool = false) }
-                syncGridOverlayState()
-                syncFloatingGridBar()
-                dlg.dismiss()
-                showGridSlidersBottomPopup(initialTab = 0)
-            }
-        })
+
 
         btnReset.setOnClickListener {
             val def = com.tzerone.tzphotoedit.model.AdvancedGridConfig()
@@ -1444,27 +1541,7 @@ internal fun MainActivity.showGridSlidersBottomPopup(initialTab: Int = 0) {
             AppSettingsStore.update(this) { it.copy(defaultGridOpacity = v) }
             syncGridOverlayState()
         }
-        secStyle.addView(TextView(this).apply {
-            text = "Switch to Advance Grid"
-            textSize = 12f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(txtPri)
-            gravity = Gravity.CENTER
-            background = ThemeManager.pillDrawable(this@showGridSlidersBottomPopup, dark, active = true, radiusDp = 10)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(4) }
-            setOnClickListener {
-                cachedAdvancedGridTool = true
-                AppSettingsStore.update(this@showGridSlidersBottomPopup) { it.copy(advancedGridTool = true) }
-                syncGridOverlayState()
-                syncFloatingGridBar()
-                dlg.dismiss()
-                showGridSlidersBottomPopup(initialTab = 0)
-            }
-        })
+
 
         btnReset.setOnClickListener {
             syncing = true
