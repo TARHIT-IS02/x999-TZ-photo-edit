@@ -418,7 +418,7 @@ object ImageTraceEngine {
 
         // Ultra-smooth corner-preserving curve fitter (Chaikin relaxation + continuous midpoint Q splines):
         // Eliminates pixel stair-stepping & flat gaps while keeping sharp logo corners crisp.
-        val cornerRadThreshold = 0.98f // ~56 deg turn = crisp corner
+        val cornerRadThreshold = (Math.PI / 3.0).toFloat() // 60 deg turn (Vector Magic default)
         var vx = FloatArray(n) { nx(it) }
         var vy = FloatArray(n) { ny(it) }
         val isCorner = BooleanArray(n)
@@ -539,39 +539,50 @@ object ImageTraceEngine {
     private fun quantizeColor(pixels: IntArray, w: Int, h: Int, opt: TraceOptions): QuantResult? {
         val n = w * h
         val targetK = opt.colors.coerceIn(2, 32)
-        val stride = max(1, n / 3600)
-        val samples = ArrayList<Int>(min(4000, n / stride + 1))
-        for (i in 0 until n step stride) {
-            val c = pixels[i]
-            if (Color.alpha(c) >= opt.alphaMin) {
-                samples.add(c)
-            }
-        }
-        if (samples.isEmpty()) return null
-
-        val centroids = kmeansPlusPlus(samples, targetK, iters = 8)
+        // Vector Magic area-weighted Median-Cut palette + perceptual OKLab snapping
+        val centroids = OklabColorMath.medianCutPalette(pixels, opt.alphaMin, targetK)
+        if (centroids.isEmpty()) return null
         val k = centroids.size
-        var map = IntArray(n) { -1 }
+        val labL = FloatArray(k)
+        val labA = FloatArray(k)
+        val labB = FloatArray(k)
+        val tmpLab = FloatArray(3)
+        for (ci in 0 until k) {
+            OklabColorMath.toOklab(centroids[ci], tmpLab)
+            labL[ci] = tmpLab[0]
+            labA[ci] = tmpLab[1]
+            labB[ci] = tmpLab[2]
+        }
 
+        // Memoize OKLab lookup by 24-bit RGB for blazing-fast pixel mapping
+        val cache = HashMap<Int, Int>(1024)
+        var map = IntArray(n) { -1 }
         for (i in 0 until n) {
             val c = pixels[i]
             if (Color.alpha(c) < opt.alphaMin) continue
-            val r = Color.red(c)
-            val g = Color.green(c)
-            val b = Color.blue(c)
+            val rgbKey = c and 0x00FFFFFF
+            val cached = cache[rgbKey]
+            if (cached != null) {
+                map[i] = cached
+                continue
+            }
+            OklabColorMath.toOklab(c, tmpLab)
+            val l = tmpLab[0]
+            val a = tmpLab[1]
+            val b = tmpLab[2]
             var bestIdx = 0
-            var bestDist = Int.MAX_VALUE
+            var bestDist = Float.MAX_VALUE
             for (ci in 0 until k) {
-                val cc = centroids[ci]
-                val dr = r - Color.red(cc)
-                val dg = g - Color.green(cc)
-                val db = b - Color.blue(cc)
-                val dd = dr * dr + dg * dg + db * db
+                val dl = l - labL[ci]
+                val da = a - labA[ci]
+                val db = b - labB[ci]
+                val dd = dl * dl + da * da + db * db
                 if (dd < bestDist) {
                     bestDist = dd
                     bestIdx = ci
                 }
             }
+            cache[rgbKey] = bestIdx
             map[i] = bestIdx
         }
 
