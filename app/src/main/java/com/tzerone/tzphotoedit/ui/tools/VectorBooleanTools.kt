@@ -121,55 +121,44 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                         label = label,
                         active = false,
                         widthDp = 68,
-                        heightDp = 62,
+                        heightDp = 64,
                         onClick = onClick
                     ).apply {
-                        layoutParams = LinearLayout.LayoutParams(0, dp(62), 1f).apply {
-                            setMargins(dp(3), dp(3), dp(3), dp(3))
+                        layoutParams = LinearLayout.LayoutParams(dp(68), dp(64)).apply {
+                            setMargins(dp(4), dp(2), dp(4), dp(2))
                         }
                     }
                     targetRow.addView(card)
                 }
 
-                val rowWrap = LinearLayout(context).apply {
-                    orientation = LinearLayout.VERTICAL
+                val scroll = HorizontalScrollView(context).apply {
+                    isHorizontalScrollBarEnabled = false
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
                     )
                 }
+                bindScrollMemory("pathfinder_cards", scroll)
 
-                // Row 1: Shape Modes (Unite, Subtract, Intersect, Exclude)
-                val shapeModesRow = LinearLayout(context).apply {
+                // Single symmetrical horizontally-scrollable row (Trim, Crop, Merge & Minus Back removed)
+                val opsRow = LinearLayout(context).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(2), dp(2), dp(2), dp(2))
                     layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
                     )
                 }
-                addBoolCard(shapeModesRow, R.drawable.ic_boolean_unite, "Unite") { runOp(PathfinderOp.UNITE) }
-                addBoolCard(shapeModesRow, R.drawable.ic_boolean_subtract, "Subtract") { runOp(PathfinderOp.MINUS_FRONT) }
-                addBoolCard(shapeModesRow, R.drawable.ic_boolean_intersect, "Intersect") { runOp(PathfinderOp.INTERSECT) }
-                addBoolCard(shapeModesRow, R.drawable.ic_boolean_exclude, "Exclude") { runOp(PathfinderOp.EXCLUDE) }
+                addBoolCard(opsRow, R.drawable.ic_boolean_unite, "Unite") { runOp(PathfinderOp.UNITE) }
+                addBoolCard(opsRow, R.drawable.ic_boolean_subtract, "Subtract") { runOp(PathfinderOp.MINUS_FRONT) }
+                addBoolCard(opsRow, R.drawable.ic_boolean_intersect, "Intersect") { runOp(PathfinderOp.INTERSECT) }
+                addBoolCard(opsRow, R.drawable.ic_boolean_exclude, "Exclude") { runOp(PathfinderOp.EXCLUDE) }
+                addBoolCard(opsRow, R.drawable.ic_boolean_divide, "Divide") { runOp(PathfinderOp.DIVIDE) }
+                addBoolCard(opsRow, R.drawable.ic_boolean_outline, "Outline") { runOp(PathfinderOp.OUTLINE) }
 
-                // Row 2: Pathfinders (Divide, Trim, Crop, Outline — duplicate Merge & Minus Back removed)
-                val pathfindersRow = LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                    )
-                }
-                addBoolCard(pathfindersRow, R.drawable.ic_boolean_divide, "Divide") { runOp(PathfinderOp.DIVIDE) }
-                addBoolCard(pathfindersRow, R.drawable.ic_boolean_trim, "Trim") { runOp(PathfinderOp.TRIM) }
-                addBoolCard(pathfindersRow, R.drawable.ic_boolean_crop, "Crop") { runOp(PathfinderOp.CROP) }
-                addBoolCard(pathfindersRow, R.drawable.ic_boolean_outline, "Outline") { runOp(PathfinderOp.OUTLINE) }
-
-                rowWrap.addView(shapeModesRow)
-                rowWrap.addView(pathfindersRow)
-                left.addView(rowWrap)
+                scroll.addView(opsRow)
+                left.addView(scroll)
             }
             return true
         }

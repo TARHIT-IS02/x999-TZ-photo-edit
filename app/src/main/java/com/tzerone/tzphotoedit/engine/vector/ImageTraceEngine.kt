@@ -178,7 +178,7 @@ object ImageTraceEngine {
             val detailNorm = (options.detail.coerceIn(0, 100) / 100f)
             val smoothNorm = (options.smoothness.coerceIn(0, 100) / 100f)
             // Higher tolerance = fewer cleaner nodes (VTracer-style balance)
-            val tol = 0.25f + (1f - detailNorm) * 3.0f
+            val tol = 0.18f + (1f - detailNorm) * 1.55f
             val minArea = max(1.0f, options.despeckle * (totalPx / 240000f) + options.despeckle * 0.35f)
             val mask = ByteArray(totalPx)
             val parts = ArrayList<TracedPart>(q.order.size)
@@ -416,9 +416,9 @@ object ImageTraceEngine {
             return true
         }
 
-        // Ultra-smooth corner-preserving curve fitter (Chaikin relaxation + continuous midpoint Q splines):
-        // Eliminates pixel stair-stepping & flat gaps while keeping sharp logo corners crisp.
-        val cornerRadThreshold = (Math.PI / 3.0).toFloat() // 60 deg turn (Vector Magic default)
+        // Corner-preserving Taubin (shrink/inflate) smoothing + continuous midpoint Q splines:
+        // Eliminates pixel stair-stepping with ZERO area shrinkage and crisp logo corners.
+        val cornerRadThreshold = (52.0 * Math.PI / 180.0).toFloat()
         var vx = FloatArray(n) { nx(it) }
         var vy = FloatArray(n) { ny(it) }
         val isCorner = BooleanArray(n)
@@ -439,14 +439,11 @@ object ImageTraceEngine {
             }
         }
 
-        // Corner-preserving Laplacian relaxation passes eliminate jagged pixelation completely
-        val passes = when {
-            smooth >= 0.72f -> 3
-            smooth >= 0.35f -> 2
-            else -> 1
-        }
-        val relax = (smooth * 0.42f).coerceIn(0.08f, 0.42f)
-        repeat(passes) {
+        // Taubin shrink (+lambda) / inflate (-mu) prevents shapes from shrinking & leaving gaps
+        val passes = if (smooth >= 0.55f) 2 else 1
+        val lambda = (smooth * 0.34f).coerceIn(0.06f, 0.34f)
+        val mu = -lambda * 1.06f
+        fun taubinStep(factor: Float) {
             val nxArr = vx.copyOf()
             val nyArr = vy.copyOf()
             for (i in 0 until n) {
@@ -455,11 +452,15 @@ object ImageTraceEngine {
                 val next = (i + 1) % n
                 val avgX = (vx[prev] + vx[next]) * 0.5f
                 val avgY = (vy[prev] + vy[next]) * 0.5f
-                nxArr[i] = vx[i] + (avgX - vx[i]) * relax
-                nyArr[i] = vy[i] + (avgY - vy[i]) * relax
+                nxArr[i] = vx[i] + (avgX - vx[i]) * factor
+                nyArr[i] = vy[i] + (avgY - vy[i]) * factor
             }
             vx = nxArr
             vy = nyArr
+        }
+        repeat(passes) {
+            taubinStep(lambda)
+            taubinStep(mu)
         }
 
         // Continuous midpoint quadratic Bezier spline for non-corner runs
@@ -508,8 +509,8 @@ object ImageTraceEngine {
                 if (dark) 0 else 1
             }
         }
-        if (opt.despeckle > 6) map = majorityFilter3x3(map, w, h)
-        if (opt.despeckle > 26) map = majorityFilter3x3(map, w, h)
+        if (opt.despeckle > 10) map = majorityFilter3x3(map, w, h)
+        if (opt.despeckle > 28) map = majorityFilter3x3(map, w, h)
 
         val colors = intArrayOf(Color.BLACK, Color.WHITE)
         val counts = IntArray(2)
@@ -837,12 +838,29 @@ object ImageTraceEngine {
     private fun rdpIterative(pts: FloatArray, tol: Float): FloatArray {
         val n = pts.size / 2
         if (n < 4) return pts
+        // Closed-loop split at farthest vertex from index 0 (avoids degenerate [0..n-1] chord)
+        var splitIdx = n / 2
+        var maxDistSq = -1f
+        val x0 = pts[0]
+        val y0 = pts[1]
+        for (i in 1 until n) {
+            val dx = pts[i * 2] - x0
+            val dy = pts[i * 2 + 1] - y0
+            val d2 = dx * dx + dy * dy
+            if (d2 > maxDistSq) {
+                maxDistSq = d2
+                splitIdx = i
+            }
+        }
         val keep = BooleanArray(n)
         keep[0] = true
+        keep[splitIdx] = true
         keep[n - 1] = true
-        val stack = IntArray(max(16, n * 2))
+        val stack = IntArray(max(24, n * 2))
         var sp = 0
         stack[sp++] = 0
+        stack[sp++] = splitIdx
+        stack[sp++] = splitIdx
         stack[sp++] = n - 1
         while (sp >= 2) {
             val e = stack[--sp]

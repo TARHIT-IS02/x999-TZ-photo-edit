@@ -126,15 +126,38 @@ internal object OklabColorMath {
      * Builds an area-weighted Median-Cut palette of up to [maxColors] representative
      * ARGB colors from the given list of sampled pixels.
      */
+    private fun linearToSrgb(v: Double): Int {
+        val c = v.coerceIn(0.0, 1.0)
+        val s = if (c <= 0.0031308) c * 12.92 else 1.055 * c.pow(1.0 / 2.4) - 0.055
+        return (s * 255.0 + 0.5).toInt().coerceIn(0, 255)
+    }
+
+    /** Converts perceptual OKLab (L, a, b) back to opaque ARGB color. */
+    fun oklabToColor(l: Float, a: Float, b: Float): Int {
+        val l_ = (l + 0.3963377774 * a + 0.2158037573 * b)
+        val m_ = (l - 0.1055613458 * a - 0.0638541728 * b)
+        val s_ = (l - 0.0894841775 * a - 1.2914855480 * b)
+
+        val l3 = l_ * l_ * l_
+        val m3 = m_ * m_ * m_
+        val s3 = s_ * s_ * s_
+
+        val rLin = +4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3
+        val gLin = -1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3
+        val bLin = -0.0041960863 * l3 - 0.7034186147 * m3 + 1.7076147010 * s3
+
+        return Color.rgb(linearToSrgb(rLin), linearToSrgb(gLin), linearToSrgb(bLin))
+    }
+
     fun medianCutPalette(pixels: IntArray, alphaMin: Int, maxColors: Int): IntArray {
         val k = maxColors.coerceIn(2, 32)
-        // Quantize slightly into 5-bit/channel histogram bins for ultra-fast weighting
+        // Unbiased 5-bit/channel histogram bins (+4 bin center prevents darkening bias)
         val hist = HashMap<Int, Long>(2048)
         for (c in pixels) {
             if (Color.alpha(c) < alphaMin) continue
-            val rq = (Color.red(c) and 0xF8)
-            val gq = (Color.green(c) and 0xF8)
-            val bq = (Color.blue(c) and 0xF8)
+            val rq = ((Color.red(c) and 0xF8) + 4).coerceAtMost(255)
+            val gq = ((Color.green(c) and 0xF8) + 4).coerceAtMost(255)
+            val bq = ((Color.blue(c) and 0xF8) + 4).coerceAtMost(255)
             val key = (rq shl 16) or (gq shl 8) or bq
             hist[key] = (hist[key] ?: 0L) + 1L
         }
@@ -172,6 +195,67 @@ internal object OklabColorMath {
             buckets.add(right)
         }
 
-        return IntArray(buckets.size) { buckets[it].representativeColor() }
+        // Refine Median-Cut centroids with 6 iterations of weighted OKLab k-means
+        val pCount = buckets.size
+        val cL = FloatArray(pCount)
+        val cA = FloatArray(pCount)
+        val cB = FloatArray(pCount)
+        val lab = FloatArray(3)
+        for (i in 0 until pCount) {
+            toOklab(buckets[i].representativeColor(), lab)
+            cL[i] = lab[0]
+            cA[i] = lab[1]
+            cB[i] = lab[2]
+        }
+
+        val nSamples = samples.size
+        val sL = FloatArray(nSamples)
+        val sA = FloatArray(nSamples)
+        val sB = FloatArray(nSamples)
+        val sW = DoubleArray(nSamples)
+        for (i in 0 until nSamples) {
+            val s = samples[i]
+            toOklab(Color.rgb(s.r, s.g, s.b), lab)
+            sL[i] = lab[0]
+            sA[i] = lab[1]
+            sB[i] = lab[2]
+            sW[i] = s.weight.toDouble()
+        }
+
+        val sumL = DoubleArray(pCount)
+        val sumA = DoubleArray(pCount)
+        val sumB = DoubleArray(pCount)
+        val sumW = DoubleArray(pCount)
+        repeat(6) {
+            sumL.fill(0.0); sumA.fill(0.0); sumB.fill(0.0); sumW.fill(0.0)
+            for (i in 0 until nSamples) {
+                val l = sL[i]; val a = sA[i]; val b = sB[i]; val w = sW[i]
+                var bestIdx = 0
+                var bestDist = Float.MAX_VALUE
+                for (ci in 0 until pCount) {
+                    val dl = l - cL[ci]
+                    val da = a - cA[ci]
+                    val db = b - cB[ci]
+                    val dd = dl * dl + da * da + db * db
+                    if (dd < bestDist) {
+                        bestDist = dd
+                        bestIdx = ci
+                    }
+                }
+                sumL[bestIdx] += l * w
+                sumA[bestIdx] += a * w
+                sumB[bestIdx] += b * w
+                sumW[bestIdx] += w
+            }
+            for (ci in 0 until pCount) {
+                if (sumW[ci] > 0.0) {
+                    cL[ci] = (sumL[ci] / sumW[ci]).toFloat()
+                    cA[ci] = (sumA[ci] / sumW[ci]).toFloat()
+                    cB[ci] = (sumB[ci] / sumW[ci]).toFloat()
+                }
+            }
+        }
+
+        return IntArray(pCount) { i -> oklabToColor(cL[i], cA[i], cB[i]) }
     }
 }

@@ -73,7 +73,15 @@ object PathfinderEngine {
             val operands = ordered
                 .filter { !VectorBooleanEngine.isOpenVectorLayer(it) }
                 .mapNotNull { layer ->
-                    val clean = combine(worldPath(context, layer), Path(), Path.Op.UNION)
+                    val wp = worldPath(context, layer)
+                    val clean = if (wp.isEmpty) {
+                        wp
+                    } else if (layer is ShapeLayer && layer.shapeLabel != com.tzerone.tzphotoedit.model.BoundedShapeLabel.CUSTOM_PATH) {
+                        // Preserve exact original conic/rounded-corner curves without unnecessary pre-UNION re-tessellation
+                        wp
+                    } else {
+                        combine(wp, Path(), Path.Op.UNION)
+                    }
                     if (isEmptyArea(clean)) null else Operand(layer, clean)
                 }
             if (operands.size < 2) return project to emptySet<String>()
@@ -252,12 +260,12 @@ object PathfinderEngine {
                     hypot(q[0] - p[0], q[1] - p[1]).toDouble()
                 }
                 // Drop only true slivers left by coincident edges.
-                if (abs(c.area) > 0.25 && 2 * abs(c.area) / length > 0.02) result.add(c)
+                if (length > 0.0 && abs(c.area) > 0.25 && 2 * abs(c.area) / length > 0.02) result.add(c)
             }
             segs = ArrayList()
         }
 
-        val iterator = PathIterator(path, PathIterator.ConicEvaluation.AsQuadratics, 0.05f)
+        val iterator = PathIterator(path, PathIterator.ConicEvaluation.AsQuadratics, 0.01f)
         while (iterator.hasNext()) {
             val segment = iterator.next()
             val count = when (segment.type) {
@@ -291,7 +299,7 @@ object PathfinderEngine {
                 val bx = s[2] - s[0]
                 val by = s[3] - s[1]
                 val cross = abs(ax * by - ay * bx)
-                if (ax * bx + ay * by > 0f && cross <= 0.001f * hypot(ax, ay) * hypot(bx, by)) {
+                if (ax * bx + ay * by > 0f && cross <= 0.0001f * hypot(ax, ay) * hypot(bx, by)) {
                     out[out.lastIndex] = floatArrayOf(p[0], p[1], s[2], s[3])
                     continue
                 }
