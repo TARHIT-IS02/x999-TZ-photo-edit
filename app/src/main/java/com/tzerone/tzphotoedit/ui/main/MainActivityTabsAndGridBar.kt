@@ -375,7 +375,7 @@ internal fun MainActivity.setupFloatingGridBarImpl() {
         showGridSlidersBottomPopup()
     }
     binding.btnGridSettings.setOnClickListener {
-        openGridSnapSettings()
+        showGridSlidersBottomPopup()
     }
     syncFloatingGridBar()
 }
@@ -439,21 +439,10 @@ internal fun MainActivity.syncFloatingGridBarImpl() {
         val advOn = cachedAdvancedGridTool ?: AppSettingsStore.get(this).advancedGridTool.also {
             cachedAdvancedGridTool = it
         }
-        binding.btnGridClearH.background = boxBg()
-        binding.btnGridClearH.setTextColor(danger)
-        binding.btnGridClearH.alpha = if (hasH) 1f else 0.45f
-        binding.btnGridClearH.visibility = if (advOn) View.GONE else View.VISIBLE
-
-        binding.btnGridClearV.background = boxBg()
-        binding.btnGridClearV.setTextColor(danger)
-        binding.btnGridClearV.alpha = if (hasV) 1f else 0.45f
-        binding.btnGridClearV.visibility = if (advOn) View.GONE else View.VISIBLE
-
-        binding.btnGridCount.visibility = View.VISIBLE
-        binding.btnGridCount.text = if (advOn) "Sliders" else "Grid"
-        binding.btnGridCount.background = boxBg()
-        binding.btnGridCount.setTextColor(txtPri)
-
+        // ×H, ×V, Grid/Cols-Rows, and POS moved cleanly into the unified tabbed Settings bottom sheet
+        binding.btnGridClearH.visibility = View.GONE
+        binding.btnGridClearV.visibility = View.GONE
+        binding.btnGridCount.visibility = View.GONE
         binding.btnGridPos.visibility = View.GONE
         binding.btnGridDelGuide.background = boxBg()
         binding.btnGridDelGuide.setColorFilter(danger)
@@ -801,7 +790,7 @@ internal fun MainActivity.syncGridOverlayStateImpl() {
  * (with theme-matched Sync toggle, +/- steppers, Normal Grid +H/-H/xH/+V/-V/xV quick controls,
  * presets, and Reset) without covering the artboard so grid lines stay clearly visible above it.
  */
-internal fun MainActivity.showGridSlidersBottomPopup() {
+internal fun MainActivity.showGridSlidersBottomPopup(initialTab: Int = 0) {
     val dark = ThemeManager.isDark(this)
     val advOn = cachedAdvancedGridTool ?: AppSettingsStore.get(this).advancedGridTool.also {
         cachedAdvancedGridTool = it
@@ -822,11 +811,11 @@ internal fun MainActivity.showGridSlidersBottomPopup() {
         }
     }
 
-    // Generous touch-target drag handle bar supporting drag-to-close
+    // Drag handle bar with smooth drag-to-close gesture
     val handleWrap = android.widget.FrameLayout(this).apply {
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(24)
+            dp(22)
         )
     }
     val handle = View(this).apply {
@@ -841,14 +830,14 @@ internal fun MainActivity.showGridSlidersBottomPopup() {
     handleWrap.addView(handle)
     card.addView(handleWrap)
 
-    // Header row: title + reset + done (pinned at top)
+    // Pinned header row: Title + Reset + DONE
     val hdr = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         setPadding(0, 0, 0, dp(8))
     }
     val tvTitle = TextView(this).apply {
-        text = if (advOn) "Advance Grid Sliders" else "Grid & Guide Sliders"
+        text = if (advOn) "Advance Grid & Snap" else "Grid & Snap"
         textSize = 14f
         typeface = Typeface.DEFAULT_BOLD
         setTextColor(txtPri)
@@ -879,53 +868,129 @@ internal fun MainActivity.showGridSlidersBottomPopup() {
     hdr.addView(btnClose)
     card.addView(hdr)
 
-    // Fixed-height scrollable body so popup height stays clean & symmetrical
+    // Segmented section tab strip: Count | Position/Mode | Snap | Style
+    val tabLabels = if (advOn) {
+        listOf("Count", "Mode", "Snap", "Style")
+    } else {
+        listOf("Count", "Position", "Snap", "Style")
+    }
+    val tabBar = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(3), dp(3), dp(3), dp(3))
+        background = GradientDrawable().apply {
+            setColor(ThemeManager.panelSecondaryBg(dark))
+            cornerRadius = dp(10).toFloat()
+            setStroke(dp(1), ThemeManager.borderColor(dark))
+        }
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(10) }
+    }
+
+    val tabViews = ArrayList<TextView>(tabLabels.size)
+    val sectionContainers = ArrayList<LinearLayout>(tabLabels.size)
+
     val bodyScroll = android.widget.ScrollView(this).apply {
         isVerticalScrollBarEnabled = false
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(250)
+            dp(235)
         )
     }
-    val body = LinearLayout(this).apply {
+    val bodyStack = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(0, 0, 0, dp(4))
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         )
     }
-    bodyScroll.addView(body)
-    card.addView(bodyScroll)
+    bodyScroll.addView(bodyStack)
 
-    // Compact Sync toggle row using centralized ThemeManager.applySwitchTheme
-    val syncRow = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(10), dp(4), dp(8), dp(4))
-        background = ThemeManager.pillDrawable(this@showGridSlidersBottomPopup, dark, active = false, radiusDp = 10)
-        layoutParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(8) }
+    var activeTab = initialTab.coerceIn(0, tabLabels.lastIndex)
+    fun selectTab(i: Int) {
+        activeTab = i
+        tabViews.forEachIndexed { idx, tv ->
+            val on = idx == i
+            tv.background = if (on) ThemeManager.pillDrawable(this, dark, active = true, radiusDp = 8) else null
+            tv.setTextColor(if (on) txtPri else txtSec)
+        }
+        sectionContainers.forEachIndexed { idx, c ->
+            c.visibility = if (idx == i) View.VISIBLE else View.GONE
+        }
+        bodyScroll.scrollTo(0, 0)
     }
-    syncRow.addView(TextView(this).apply {
-        text = "Sync Columns & Rows"
-        textSize = 12f
-        typeface = Typeface.DEFAULT_BOLD
-        setTextColor(txtPri)
-        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-    })
-    val swSync = com.google.android.material.switchmaterial.SwitchMaterial(this).apply {
-        isChecked = if (advOn) project.grid.advancedGrid.linkColsRows else true
-        ThemeManager.applySwitchTheme(this, dark)
+
+    tabLabels.forEachIndexed { idx, label ->
+        val tv = TextView(this).apply {
+            text = label
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            isSingleLine = true
+            setPadding(dp(4), dp(8), dp(4), dp(8))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                if (idx != tabLabels.lastIndex) marginEnd = dp(3)
+            }
+            setOnClickListener { selectTab(idx) }
+        }
+        tabViews.add(tv)
+        tabBar.addView(tv)
+
+        val sec = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = if (idx == activeTab) View.VISIBLE else View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        sectionContainers.add(sec)
+        bodyStack.addView(sec)
     }
-    syncRow.addView(swSync)
-    body.addView(syncRow)
+    card.addView(tabBar)
+    card.addView(bodyScroll)
 
     var syncing = false
 
-    fun addSliderRow(
+    fun addToggleRowTo(
+        parent: LinearLayout,
+        label: String,
+        initial: Boolean,
+        onToggle: (Boolean) -> Unit
+    ): com.google.android.material.switchmaterial.SwitchMaterial {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(4), dp(8), dp(4))
+            background = ThemeManager.pillDrawable(this@showGridSlidersBottomPopup, dark, active = false, radiusDp = 10)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(6) }
+        }
+        row.addView(TextView(this).apply {
+            text = label
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(txtPri)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        val sw = com.google.android.material.switchmaterial.SwitchMaterial(this).apply {
+            isChecked = initial
+            ThemeManager.applySwitchTheme(this, dark)
+            setOnCheckedChangeListener { _, checked ->
+                if (!syncing) onToggle(checked)
+            }
+        }
+        row.addView(sw)
+        parent.addView(row)
+        return sw
+    }
+
+    fun addSliderRowTo(
+        parent: LinearLayout,
         label: String,
         minVal: Int,
         maxVal: Int,
@@ -1008,12 +1073,43 @@ internal fun MainActivity.showGridSlidersBottomPopup() {
 
         wrap.addView(top)
         wrap.addView(ctrlRow)
-        body.addView(wrap)
+        parent.addView(wrap)
         return { v: Int ->
             val cl = v.coerceIn(minVal, maxVal)
             sb.progress = cl - minVal
             tvVal.text = "$cl$suffix"
         }
+    }
+
+    val secCount = sectionContainers[0]
+    val secPosOrMode = sectionContainers[1]
+    val secSnap = sectionContainers[2]
+    val secStyle = sectionContainers[3]
+
+    // Helper: push live snap settings to stage
+    fun updateSnap(transform: (com.tzerone.tzphotoedit.model.AppSettingsData) -> com.tzerone.tzphotoedit.model.AppSettingsData) {
+        val next = AppSettingsStore.update(this, transform)
+        applyAppSettingsToStage(next)
+        project = project.copy(grid = project.grid.copy(snap = next.snapEnabled))
+        binding.canvasStage.project = project
+        binding.canvasStage.grid = project.grid
+        syncFloatingGridBar()
+    }
+
+    // Populate Snap section (shared cleanly by both Normal & Advance Grid)
+    val curS = AppSettingsStore.get(this)
+    val swSnapOn = addToggleRowTo(secSnap, "Snap Enabled", curS.snapEnabled) { c -> updateSnap { it.copy(snapEnabled = c) } }
+    val swArtSnap = addToggleRowTo(secSnap, "Snap to Artboard", curS.artboardSnapEnabled) { c -> updateSnap { it.copy(artboardSnapEnabled = c) } }
+    val swPosSnap = addToggleRowTo(secSnap, "Position Snap", curS.positionSnapEnabled) { c -> updateSnap { it.copy(positionSnapEnabled = c) } }
+    val swRotSnap = addToggleRowTo(secSnap, "Rotation Snap", curS.rotationSnapEnabled) { c -> updateSnap { it.copy(rotationSnapEnabled = c) } }
+    val setSnapFieldUi = addSliderRowTo(secSnap, "Magnetic Field", 4, 40, curS.defaultMagneticField.coerceIn(4, 40), " px") { v ->
+        updateSnap { it.copy(defaultMagneticField = v) }
+    }
+
+    val dlg = android.app.Dialog(this).apply {
+        requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        setContentView(card)
+        setCanceledOnTouchOutside(true)
     }
 
     if (advOn) {
@@ -1033,28 +1129,24 @@ internal fun MainActivity.showGridSlidersBottomPopup() {
             syncFloatingGridBar()
         }
 
-        swSync.setOnCheckedChangeListener { _, checked ->
-            if (!syncing) commitAdv { it.copy(linkColsRows = checked) }
+        // Section 1: Count
+        val swSync = addToggleRowTo(secCount, "Sync Columns & Rows", cfg0.linkColsRows) { checked ->
+            commitAdv { it.copy(linkColsRows = checked) }
         }
-
-        setColsUi = addSliderRow("Columns", 2, 64, cfg0.cols, "") { v ->
+        setColsUi = addSliderRowTo(secCount, "Columns", 2, 64, cfg0.cols, "") { v ->
             val linked = swSync.isChecked
             syncing = true
             if (linked) setRowsUi(v)
             syncing = false
             commitAdv { if (linked) it.copy(cols = v, rows = v) else it.copy(cols = v) }
         }
-        setRowsUi = addSliderRow("Rows", 2, 64, cfg0.rows, "") { v ->
+        setRowsUi = addSliderRowTo(secCount, "Rows", 2, 64, cfg0.rows, "") { v ->
             val linked = swSync.isChecked
             syncing = true
             if (linked) setColsUi(v)
             syncing = false
             commitAdv { if (linked) it.copy(cols = v, rows = v) else it.copy(rows = v) }
         }
-        setOpacUi = addSliderRow("Line Opacity", 5, 100, cfg0.opacity, "%") { v ->
-            commitAdv { it.copy(opacity = v) }
-        }
-
         val presetRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(4), 0, 0)
@@ -1073,15 +1165,93 @@ internal fun MainActivity.showGridSlidersBottomPopup() {
                     if (p != 32) marginEnd = dp(4)
                 }
                 setOnClickListener {
-                    syncing = true
-                    setColsUi(p)
-                    setRowsUi(p)
-                    syncing = false
+                    syncing = true; setColsUi(p); setRowsUi(p); syncing = false
                     commitAdv { it.copy(mode = com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_DIVISIONS, cols = p, rows = p) }
                 }
             })
         }
-        body.addView(presetRow)
+        secCount.addView(presetRow)
+
+        // Section 2: Mode (9-mode quick grid)
+        val modes = listOf(
+            "Symmetrical" to com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_DIVISIONS,
+            "Pixel Size" to com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_SIZE,
+            "Isometric" to com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_ISOMETRIC,
+            "Golden" to com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_GOLDEN,
+            "Radial" to com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_RADIAL,
+            "Hex" to com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_HEX,
+            "Fibonacci" to com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_FIBONACCI,
+            "Perspective" to com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_PERSPECTIVE,
+            "Swiss" to com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_SWISS
+        )
+        val modeViews = ArrayList<Pair<String, TextView>>()
+        fun refreshModePills(activeMode: String) {
+            for ((mId, tv) in modeViews) {
+                val on = mId == activeMode
+                tv.background = ThemeManager.pillDrawable(this, dark, active = on, radiusDp = 9)
+                tv.setTextColor(if (on) txtPri else txtSec)
+            }
+        }
+        modes.chunked(3).forEach { chunk ->
+            val r = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(6) }
+            }
+            chunk.forEachIndexed { idx, (label, mId) ->
+                val tv = TextView(this).apply {
+                    text = label
+                    textSize = 11.5f
+                    typeface = Typeface.DEFAULT_BOLD
+                    gravity = Gravity.CENTER
+                    isSingleLine = true
+                    setPadding(dp(4), dp(12), dp(4), dp(12))
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        if (idx != chunk.lastIndex) marginEnd = dp(6)
+                    }
+                    setOnClickListener {
+                        commitAdv { it.copy(mode = mId) }
+                        refreshModePills(mId)
+                    }
+                }
+                modeViews.add(mId to tv)
+                r.addView(tv)
+            }
+            secPosOrMode.addView(r)
+        }
+        refreshModePills(cfg0.mode)
+
+        // Section 4: Style
+        setOpacUi = addSliderRowTo(secStyle, "Line Opacity", 5, 100, cfg0.opacity, "%") { v ->
+            commitAdv { it.copy(opacity = v) }
+        }
+        addToggleRowTo(secStyle, "Center Lines", cfg0.centerLines) { c -> commitAdv { it.copy(centerLines = c) } }
+        addToggleRowTo(secStyle, "Diagonals (X)", cfg0.diagonals) { c -> commitAdv { it.copy(diagonals = c) } }
+        addToggleRowTo(secStyle, "Outer Border", cfg0.border) { c -> commitAdv { it.copy(border = c) } }
+        addToggleRowTo(secStyle, "Safe Margin (5%)", cfg0.safeMargin) { c -> commitAdv { it.copy(safeMargin = c) } }
+        secStyle.addView(TextView(this).apply {
+            text = "Switch to Normal Grid"
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(txtPri)
+            gravity = Gravity.CENTER
+            background = ThemeManager.pillDrawable(this@showGridSlidersBottomPopup, dark, active = true, radiusDp = 10)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(4) }
+            setOnClickListener {
+                cachedAdvancedGridTool = false
+                AppSettingsStore.update(this@showGridSlidersBottomPopup) { it.copy(advancedGridTool = false) }
+                syncGridOverlayState()
+                syncFloatingGridBar()
+                dlg.dismiss()
+                showGridSlidersBottomPopup(initialTab = 0)
+            }
+        })
 
         btnReset.setOnClickListener {
             val def = com.tzerone.tzphotoedit.model.AdvancedGridConfig()
@@ -1090,8 +1260,14 @@ internal fun MainActivity.showGridSlidersBottomPopup() {
             setColsUi(def.cols)
             setRowsUi(def.rows)
             setOpacUi(def.opacity)
+            swSnapOn.isChecked = true
+            swArtSnap.isChecked = true
+            swPosSnap.isChecked = true
+            swRotSnap.isChecked = true
+            setSnapFieldUi(14)
             syncing = false
             commitAdv { def }
+            refreshModePills(def.mode)
         }
     } else {
         lateinit var setHUi: (Int) -> Unit
@@ -1103,7 +1279,8 @@ internal fun MainActivity.showGridSlidersBottomPopup() {
             syncFloatingGridBar()
         }
 
-        // Quick +H / -H / ×H / +V / -V / ×V guide action bar inside the slider popup
+        // Section 1: Count
+        val swSync = addToggleRowTo(secCount, "Sync Columns & Rows", true) { _ -> }
         val quickGuideRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, 0, 0, dp(6))
@@ -1158,33 +1335,17 @@ internal fun MainActivity.showGridSlidersBottomPopup() {
             syncing = true; setVUi(0); syncing = false
             applyNormalGuides(h, 0)
         }
-        body.addView(quickGuideRow)
+        secCount.addView(quickGuideRow)
 
-        setHUi = addSliderRow("Rows (Horizontal)", 0, 50, project.grid.hGuides.size.coerceIn(0, 50), "") { r ->
+        setHUi = addSliderRowTo(secCount, "Rows (Horizontal)", 0, 50, project.grid.hGuides.size.coerceIn(0, 50), "") { r ->
             val c = if (swSync.isChecked) r else project.grid.vGuides.size.coerceIn(0, 50)
-            syncing = true
-            if (swSync.isChecked) setVUi(c)
-            syncing = false
+            syncing = true; if (swSync.isChecked) setVUi(c); syncing = false
             applyNormalGuides(r, c)
         }
-        setVUi = addSliderRow("Columns (Vertical)", 0, 50, project.grid.vGuides.size.coerceIn(0, 50), "") { c ->
+        setVUi = addSliderRowTo(secCount, "Columns (Vertical)", 0, 50, project.grid.vGuides.size.coerceIn(0, 50), "") { c ->
             val r = if (swSync.isChecked) c else project.grid.hGuides.size.coerceIn(0, 50)
-            syncing = true
-            if (swSync.isChecked) setHUi(r)
-            syncing = false
+            syncing = true; if (swSync.isChecked) setHUi(r); syncing = false
             applyNormalGuides(r, c)
-        }
-
-        // Integrated Guide Position slider (replaces standalone POS button)
-        val curGuidePos = binding.canvasStage.getSelectedGuidePosition()
-        val guidePctInit = if (curGuidePos != null) (curGuidePos * 100f).roundToInt().coerceIn(1, 99) else 50
-        val guidePosLabel = if (curGuidePos != null) {
-            "Selected Guide Position"
-        } else {
-            "Guide Position (select a guide line)"
-        }
-        addSliderRow(guidePosLabel, 1, 99, guidePctInit, "%", enabled = curGuidePos != null) { pct ->
-            binding.canvasStage.setSelectedGuidePosition(pct / 100f)
         }
 
         val presetRow = LinearLayout(this).apply {
@@ -1205,30 +1366,127 @@ internal fun MainActivity.showGridSlidersBottomPopup() {
                     if (pair.second != 0) marginEnd = dp(4)
                 }
                 setOnClickListener {
-                    syncing = true
-                    setHUi(pair.second)
-                    setVUi(pair.second)
-                    syncing = false
+                    syncing = true; setHUi(pair.second); setVUi(pair.second); syncing = false
                     applyNormalGuides(pair.second, pair.second)
                 }
             })
         }
-        body.addView(presetRow)
+        secCount.addView(presetRow)
+
+        // Section 2: Position (standalone dedicated tab!)
+        val curGuidePos = binding.canvasStage.getSelectedGuidePosition()
+        val guidePctInit = if (curGuidePos != null) (curGuidePos * 100f).roundToInt().coerceIn(1, 99) else 50
+        val posLabel = if (curGuidePos != null) "Selected Guide Position" else "Guide Position (tap a guide line first)"
+        val setPosUi = addSliderRowTo(secPosOrMode, posLabel, 1, 99, guidePctInit, "%", enabled = curGuidePos != null) { pct ->
+            binding.canvasStage.setSelectedGuidePosition(pct / 100f)
+        }
+        val posPresetRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            alpha = if (curGuidePos != null) 1f else 0.45f
+            setPadding(0, dp(4), 0, dp(10))
+        }
+        for (pct in listOf(20, 25, 33, 50, 67, 75, 80)) {
+            posPresetRow.addView(TextView(this).apply {
+                text = "$pct%"
+                textSize = 11f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(txtPri)
+                gravity = Gravity.CENTER
+                isSingleLine = true
+                background = ThemeManager.pillDrawable(this@showGridSlidersBottomPopup, dark, active = false, radiusDp = 8)
+                setPadding(dp(2), dp(8), dp(2), dp(8))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (pct != 80) marginEnd = dp(4)
+                }
+                setOnClickListener {
+                    if (curGuidePos == null) return@setOnClickListener
+                    syncing = true; setPosUi(pct); syncing = false
+                    binding.canvasStage.setSelectedGuidePosition(pct / 100f)
+                }
+            })
+        }
+        secPosOrMode.addView(posPresetRow)
+        if (curGuidePos != null) {
+            secPosOrMode.addView(TextView(this).apply {
+                text = "Delete Selected Guide"
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(danger)
+                gravity = Gravity.CENTER
+                background = ThemeManager.pillDrawable(this@showGridSlidersBottomPopup, dark, active = false, radiusDp = 10)
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                setOnClickListener {
+                    binding.canvasStage.deleteSelectedGuide()
+                    syncFloatingGridBar()
+                    dlg.dismiss()
+                }
+            })
+        }
+
+        // Section 4: Style
+        addToggleRowTo(secStyle, "Custom Guide Lines", project.grid.showGuides) { c ->
+            project = project.copy(grid = project.grid.copy(showGuides = c))
+            binding.canvasStage.project = project
+            binding.canvasStage.grid = project.grid
+            syncGridOverlayState()
+        }
+        val setSizeUi = addSliderRowTo(secStyle, "Grid Size", 8, 400, project.grid.size.coerceIn(8, 400), " px") { v ->
+            project = project.copy(grid = project.grid.copy(size = v))
+            binding.canvasStage.project = project
+            binding.canvasStage.grid = project.grid
+            AppSettingsStore.update(this) { it.copy(defaultGridSize = v) }
+            syncGridOverlayState()
+        }
+        val setOpacUi = addSliderRowTo(secStyle, "Grid Opacity", 5, 100, project.grid.opacity.coerceIn(5, 100), "%") { v ->
+            project = project.copy(grid = project.grid.copy(opacity = v))
+            binding.canvasStage.project = project
+            binding.canvasStage.grid = project.grid
+            AppSettingsStore.update(this) { it.copy(defaultGridOpacity = v) }
+            syncGridOverlayState()
+        }
+        secStyle.addView(TextView(this).apply {
+            text = "Switch to Advance Grid"
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(txtPri)
+            gravity = Gravity.CENTER
+            background = ThemeManager.pillDrawable(this@showGridSlidersBottomPopup, dark, active = true, radiusDp = 10)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(4) }
+            setOnClickListener {
+                cachedAdvancedGridTool = true
+                AppSettingsStore.update(this@showGridSlidersBottomPopup) { it.copy(advancedGridTool = true) }
+                syncGridOverlayState()
+                syncFloatingGridBar()
+                dlg.dismiss()
+                showGridSlidersBottomPopup(initialTab = 0)
+            }
+        })
 
         btnReset.setOnClickListener {
             syncing = true
             setHUi(3)
             setVUi(3)
+            setSizeUi(50)
+            setOpacUi(85)
+            swSnapOn.isChecked = true
+            swArtSnap.isChecked = true
+            swPosSnap.isChecked = true
+            swRotSnap.isChecked = true
+            setSnapFieldUi(14)
             syncing = false
             applyNormalGuides(3, 3)
+            project = project.copy(grid = project.grid.copy(size = 50, opacity = 85, showGuides = true))
+            binding.canvasStage.project = project
+            binding.canvasStage.grid = project.grid
+            syncGridOverlayState()
         }
     }
 
-    val dlg = android.app.Dialog(this).apply {
-        requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
-        setContentView(card)
-        setCanceledOnTouchOutside(true)
-    }
+    selectTab(activeTab)
 
     // Smooth drag-to-close on top drag handle bar
     var dragStartRawY = 0f
