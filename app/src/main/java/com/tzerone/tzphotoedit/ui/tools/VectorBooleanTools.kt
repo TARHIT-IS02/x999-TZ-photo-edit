@@ -33,8 +33,21 @@ private fun resolveVectorTargets(
     selectedIds: Set<String>
 ): List<CanvasLayer> {
     if (selectedIds.size >= 2) {
-        val multi = proj.layers.filter { it.id in selectedIds && VectorBooleanEngine.isBooleanSupported(it) }
+        val selectedGroupIds = proj.layers
+            .filter { it.id in selectedIds }
+            .mapNotNull { it.groupId }
+            .toSet()
+        val multi = proj.layers.filter {
+            !it.hidden && VectorBooleanEngine.isBooleanSupported(it) &&
+                (it.id in selectedIds || (it.groupId != null && it.groupId in selectedGroupIds))
+        }
         if (multi.isNotEmpty()) return multi
+    }
+    if (sel != null && sel.groupId != null) {
+        val groupMembers = proj.layers.filter {
+            it.groupId == sel.groupId && !it.hidden && !it.locked && VectorBooleanEngine.isBooleanSupported(it)
+        }
+        if (groupMembers.size >= 2) return groupMembers
     }
     if (sel != null && VectorBooleanEngine.isBooleanSupported(sel)) {
         return VectorBooleanEngine.findOverlappingGroupForLayer(proj, sel)

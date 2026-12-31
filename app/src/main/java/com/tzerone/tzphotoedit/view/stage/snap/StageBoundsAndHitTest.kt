@@ -1,6 +1,7 @@
 package com.tzerone.tzphotoedit.view
 
 import android.graphics.RectF
+import com.tzerone.tzphotoedit.engine.AdvancedGridMath
 import com.tzerone.tzphotoedit.engine.LayerTransformMath
 import com.tzerone.tzphotoedit.engine.MultiSelectAndArtboardMath
 import com.tzerone.tzphotoedit.model.ArtboardState
@@ -224,7 +225,14 @@ internal fun CanvasStageView.snapLocalEdgeImpl(
         snapArtboards = grid.artboardSnap,
         excludeActiveArtboard = true
     )
-    val guidesNorm = if (isCanvasHorizAxis) grid.vGuides else grid.hGuides
+    val advOn = advancedGridTool && grid.enabled
+    val guidesNorm = AdvancedGridMath.effectiveSnapGuidesNorm(
+        grid = grid,
+        axis = if (isCanvasHorizAxis) "x" else "y",
+        artboardLen = if (isCanvasHorizAxis) pw else ph,
+        zoom = baseScale,
+        advancedGridTool = advancedGridTool
+    )
     val snapRes = LayerTransformMath.snapEdgeCoordinate(
         rawCoord = if (isCanvasHorizAxis) (cx - ab.x) else (cy - ab.y),
         draggedCrossStart = crossStart,
@@ -235,9 +243,9 @@ internal fun CanvasStageView.snapLocalEdgeImpl(
         otherBounds = relOtherBounds,
         snapEnabled = grid.snap,
         gridEnabled = grid.enabled,
-        showGuides = grid.showGuides,
+        showGuides = grid.showGuides || advOn,
         guidesNorm = guidesNorm,
-        showPixelGrid = grid.snap && (grid.showPixelGrid || advancedGridTool),
+        showPixelGrid = if (advOn) false else (grid.snap && grid.showPixelGrid),
         gridStep = grid.size,
         baseScale = baseScale,
         magneticFieldPx = grid.magneticField,

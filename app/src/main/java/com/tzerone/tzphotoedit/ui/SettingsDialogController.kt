@@ -639,6 +639,31 @@ object SettingsDialogController {
             btnAutoSaveHistory.tag = "open_autosave_history"
             root.addView(btnStorageFolder)
             root.addView(btnAutoSaveHistory)
+
+            val btnResetAdvanced = makeActionButton("Reset to default", false, 0) {
+                com.tzerone.tzphotoedit.ui.dialogs.DialogUiHelpers.showConfirmDialog(
+                    context = context,
+                    title = "Confirmation :",
+                    message = "Are you sure you want to reset Advanced Tools settings to default?",
+                    isNested = true
+                ) {
+                    val defS = AppSettingsData()
+                    val updatedS = AppSettingsStore.update(context) {
+                        it.copy(
+                            dragToSelectEnabled = defS.dragToSelectEnabled,
+                            markToSelectEnabled = defS.markToSelectEnabled,
+                            cutoutHighContrastAnts = defS.cutoutHighContrastAnts,
+                            confirmBeforeDeleteLayer = defS.confirmBeforeDeleteLayer
+                        )
+                    }
+                    callbacks.onSettingsChanged(updatedS)
+                    syncControlsFromStateHook?.invoke()
+                    Toast.makeText(context, "Restored default Advanced Tools settings", Toast.LENGTH_SHORT).show()
+                }
+            }.apply {
+                (layoutParams as? LinearLayout.LayoutParams)?.topMargin = dp(8)
+            }
+            root.addView(btnResetAdvanced)
         }
         pageViews[SettingsTab.ADVANCED] = pageAdvanced
 

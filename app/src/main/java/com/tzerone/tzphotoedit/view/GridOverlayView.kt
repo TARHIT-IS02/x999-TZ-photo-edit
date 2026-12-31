@@ -660,7 +660,8 @@ class GridOverlayView @JvmOverloads constructor(
         val gy = snapGuideY
         if (gx == null && gy == null) return
         activeSnapPaint.color = guideLineColor
-        activeSnapPaint.strokeWidth = 1.5f * density
+        activeSnapPaint.strokeWidth = 1.4f * density
+        activeSnapPaint.pathEffect = safeMarginDash
         if (gx != null) {
             val sx = crisp(ox + gx * z)
             canvas.drawLine(sx, y0, sx, y1, activeSnapPaint)
@@ -669,6 +670,7 @@ class GridOverlayView @JvmOverloads constructor(
             val sy = crisp(oy + gy * z)
             canvas.drawLine(x0, sy, x1, sy, activeSnapPaint)
         }
+        activeSnapPaint.pathEffect = null
     }
 
     private fun drawRulers(

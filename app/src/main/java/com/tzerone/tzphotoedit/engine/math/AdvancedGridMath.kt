@@ -168,4 +168,38 @@ object AdvancedGridMath {
         val minor = if (major >= 50f) major / 5f else major / 2f
         return major to minor
     }
+
+    /**
+     * Returns combined normalized snap guide coordinates (0f..1f) for any layer move/resize.
+     * When Advance Grid is enabled, includes every active Advance Grid line for the current
+     * mode (Symmetrical, Pixel Size, Golden, Fibonacci, Swiss, Perspective, Safe Margin, Center)
+     * plus custom guides so snapping works seamlessly for Shapes, Images, Text, Bezier & Groups.
+     */
+    fun effectiveSnapGuidesNorm(
+        grid: com.tzerone.tzphotoedit.model.GridState,
+        axis: String,
+        artboardLen: Float,
+        zoom: Float,
+        advancedGridTool: Boolean
+    ): List<Float> {
+        val baseGuides = if (axis == "x") grid.vGuides else grid.hGuides
+        if (!advancedGridTool || !grid.enabled || artboardLen <= 0f) return baseGuides
+        val cfg = grid.advancedGrid.normalized()
+        val lines = getGridLines(axis, artboardLen, zoom, cfg)
+        val out = ArrayList<Float>(baseGuides.size + lines.size + 1)
+        if (grid.showGuides) {
+            out.addAll(baseGuides)
+        }
+        val invLen = 1f / artboardLen
+        for (coord in lines) {
+            val norm = coord * invLen
+            if (norm > 0.001f && norm < 0.999f) {
+                out.add(norm)
+            }
+        }
+        if (cfg.centerLines) {
+            out.add(0.5f)
+        }
+        return out
+    }
 }

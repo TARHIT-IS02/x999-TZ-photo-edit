@@ -315,7 +315,22 @@ object VectorBooleanEngine {
         val ordered = project.layers.filter { it.id in selectedIds && isBooleanSupported(it) }
         if (ordered.size < 2) return null
 
-        val extracted = ordered.map { it to extractWorldVectorPath(context, it) }
+        val extracted = ordered.map { layer ->
+            val raw = extractWorldVectorPath(context, layer)
+            raw.fillType = Path.FillType.WINDING
+            val cleaned = if (!raw.isEmpty) {
+                val s = sanitizePath(raw, flatStepPx = 0.4f)
+                if (!s.isEmpty) {
+                    s.fillType = Path.FillType.WINDING
+                    s
+                } else {
+                    raw
+                }
+            } else {
+                raw
+            }
+            layer to cleaned
+        }
         val closedEntries = extracted.filter { (layer, path) -> !isOpenVectorLayer(layer, path) && hasNonEmptyArea(path) }
         val openLayers = extracted.filter { (layer, path) -> isOpenVectorLayer(layer, path) }.map { it.first }
         if (closedEntries.isEmpty()) {
@@ -323,17 +338,32 @@ object VectorBooleanEngine {
             return project to openLayers.firstOrNull()?.id
         }
 
-        // Preserve any closed filled layers separately from stroke-only layers during subtraction
-        val resultPath = Path(closedEntries.first().second)
+        // Preserve any closed filled layers separately from stroke-only layers during boolean ops
+        var resultPath = Path(closedEntries.first().second).apply { fillType = Path.FillType.WINDING }
+        val pathOp = when (op) {
+            VectorBooleanOp.UNITE -> Path.Op.UNION
+            VectorBooleanOp.SUBTRACT -> Path.Op.DIFFERENCE
+            VectorBooleanOp.INTERSECT -> Path.Op.INTERSECT
+            VectorBooleanOp.EXCLUDE -> Path.Op.XOR
+        }
         for (i in 1 until closedEntries.size) {
-            val next = closedEntries[i].second
-            val ok = when (op) {
-                VectorBooleanOp.UNITE -> resultPath.op(next, Path.Op.UNION)
-                VectorBooleanOp.SUBTRACT -> resultPath.op(next, Path.Op.DIFFERENCE)
-                VectorBooleanOp.INTERSECT -> resultPath.op(next, Path.Op.INTERSECT)
-                VectorBooleanOp.EXCLUDE -> resultPath.op(next, Path.Op.XOR)
+            val next = Path(closedEntries[i].second).apply { fillType = Path.FillType.WINDING }
+            val out = Path()
+            val ok = out.op(resultPath, next, pathOp)
+            if (!ok) {
+                // Retry once after re-sanitizing both operands for complex SVG contours
+                val cleanA = sanitizePath(resultPath, flatStepPx = 0.3f).apply { fillType = Path.FillType.WINDING }
+                val cleanB = sanitizePath(next, flatStepPx = 0.3f).apply { fillType = Path.FillType.WINDING }
+                val retry = Path()
+                if (!retry.op(cleanA, cleanB, pathOp)) return null
+                resultPath = retry.apply { fillType = Path.FillType.WINDING }
+            } else {
+                resultPath = out.apply { fillType = Path.FillType.WINDING }
             }
-            if (!ok) return null
+        }
+        val finalClean = sanitizePath(resultPath, flatStepPx = 0.35f)
+        if (!finalClean.isEmpty && hasNonEmptyArea(finalClean)) {
+            resultPath = finalClean.apply { fillType = Path.FillType.WINDING }
         }
 
         if (!hasNonEmptyArea(resultPath)) {

@@ -32,10 +32,10 @@ import kotlin.math.abs
  */
 internal fun ToolPanelHost.buildOffsetPathToolUi(body: LinearLayout, sel: CanvasLayer?): Boolean {
     val initialTarget = sel ?: getSelectedLayer()
-    if (initialTarget !is TextLayer && initialTarget !is ShapeLayer) {
+    if (initialTarget == null || !VectorBooleanEngine.isBooleanSupported(initialTarget)) {
         buildPopupShell(body = body, centerVertically = true, onReset = null) { left ->
             left.addView(TextView(context).apply {
-                text = "Select a Text or Shape layer to use Offset Path."
+                text = "Select a Text, Shape, Bezier, or Arrow layer to use Offset Path."
                 textSize = 13f
                 gravity = Gravity.CENTER
                 setTextColor(ThemeManager.textSecondary(isDark()))
@@ -74,8 +74,34 @@ internal fun ToolPanelHost.buildOffsetPathToolUi(body: LinearLayout, sel: Canvas
         linkId: String
     ): ShapeLayer? {
         if (off == 0) return null
-        val basePath = VectorBooleanEngine.extractWorldVectorPath(context, src)
+        val targetGroupId = src.groupId
+        val srcLayers = if (targetGroupId != null) {
+            getProject().layers.filter {
+                it.groupId == targetGroupId && !it.hidden && VectorBooleanEngine.isBooleanSupported(it) && it.id !in createdIds
+            }.ifEmpty { listOf(src) }
+        } else {
+            listOf(src)
+        }
+        val basePath = Path()
+        for (item in srcLayers) {
+            val raw = VectorBooleanEngine.extractWorldVectorPath(context, item)
+            if (raw.isEmpty) continue
+            raw.fillType = Path.FillType.WINDING
+            val cleaned = VectorBooleanEngine.sanitizePath(raw, flatStepPx = 0.4f).takeIf { !it.isEmpty } ?: raw
+            cleaned.fillType = Path.FillType.WINDING
+            if (basePath.isEmpty) {
+                basePath.set(cleaned)
+            } else {
+                val merged = Path()
+                if (!merged.op(basePath, cleaned, Path.Op.UNION) || merged.isEmpty) {
+                    basePath.addPath(cleaned)
+                } else {
+                    basePath.set(merged)
+                }
+            }
+        }
         if (basePath.isEmpty) return null
+        basePath.fillType = Path.FillType.WINDING
 
         val absOff = abs(off).toFloat()
         val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

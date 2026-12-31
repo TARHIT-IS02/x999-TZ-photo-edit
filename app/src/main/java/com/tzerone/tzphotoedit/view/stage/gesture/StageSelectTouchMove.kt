@@ -3,6 +3,7 @@ package com.tzerone.tzphotoedit.view
 import android.graphics.RectF
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
+import com.tzerone.tzphotoedit.engine.AdvancedGridMath
 import com.tzerone.tzphotoedit.engine.LayerTransformMath
 import com.tzerone.tzphotoedit.engine.RadialRepeatMath
 import com.tzerone.tzphotoedit.engine.RadialRepeatMath.RadialWidgetHit
@@ -242,7 +243,10 @@ internal fun CanvasStageView.handleSelectActionMove(event: MotionEvent, px: Floa
                 val activeCy = multiScaleAnchorY + (multiGroupOrigCy - multiScaleAnchorY) * syPreview
                 val candEdgeX = if (multiScaleEdgeMode == 2) Float.NaN else if (touchStartProjX >= multiScaleAnchorX) activeCx + activeW * 0.5f else activeCx - activeW * 0.5f
                 val candEdgeY = if (multiScaleEdgeMode == 1) Float.NaN else if (touchStartProjY >= multiScaleAnchorY) activeCy + activeH * 0.5f else activeCy - activeH * 0.5f
-                val effGridMesh = grid.snap && (grid.showPixelGrid || advancedGridTool)
+                val advScaleOn = advancedGridTool && grid.enabled
+                val effGridMesh = if (advScaleOn) false else (grid.snap && grid.showPixelGrid)
+                val effScaleVGuides = AdvancedGridMath.effectiveSnapGuidesNorm(grid, "x", pw, baseScale, advancedGridTool)
+                val effScaleHGuides = AdvancedGridMath.effectiveSnapGuidesNorm(grid, "y", ph, baseScale, advancedGridTool)
                 val groupOtherBounds = if (grid.snap) {
                     project.layers.filter { !it.hidden && it.id !in selectedLayerIds }.map { other ->
                         val abRect = MultiSelectAndArtboardMath.computeLayerAabb(other)
@@ -268,8 +272,8 @@ internal fun CanvasStageView.handleSelectActionMove(event: MotionEvent, px: Floa
                         otherBounds = groupOtherBounds,
                         snapEnabled = true,
                         gridEnabled = grid.enabled,
-                        showGuides = grid.showGuides,
-                        guidesNorm = grid.vGuides,
+                        showGuides = grid.showGuides || advScaleOn,
+                        guidesNorm = effScaleVGuides,
                         showPixelGrid = effGridMesh,
                         gridStep = grid.size,
                         baseScale = baseScale,
@@ -288,8 +292,8 @@ internal fun CanvasStageView.handleSelectActionMove(event: MotionEvent, px: Floa
                         otherBounds = groupOtherBounds,
                         snapEnabled = true,
                         gridEnabled = grid.enabled,
-                        showGuides = grid.showGuides,
-                        guidesNorm = grid.hGuides,
+                        showGuides = grid.showGuides || advScaleOn,
+                        guidesNorm = effScaleHGuides,
                         showPixelGrid = effGridMesh,
                         gridStep = grid.size,
                         baseScale = baseScale,
@@ -480,10 +484,10 @@ internal fun CanvasStageView.handleSelectActionMove(event: MotionEvent, px: Floa
                     artboardSnap = grid.artboardSnap,
                     gridEnabled = grid.enabled,
                     gridSize = grid.size,
-                    showGuides = grid.showGuides,
-                    vGuidesNorm = grid.vGuides,
-                    hGuidesNorm = grid.hGuides,
-                    showPixelGrid = grid.showPixelGrid || advancedGridTool,
+                    showGuides = grid.showGuides || (advancedGridTool && grid.enabled),
+                    vGuidesNorm = AdvancedGridMath.effectiveSnapGuidesNorm(grid, "x", ab.width.toFloat(), baseScale, advancedGridTool),
+                    hGuidesNorm = AdvancedGridMath.effectiveSnapGuidesNorm(grid, "y", ab.height.toFloat(), baseScale, advancedGridTool),
+                    showPixelGrid = if (advancedGridTool && grid.enabled) false else grid.showPixelGrid,
                     baseScale = baseScale,
                     magneticFieldPx = grid.magneticField,
                     snapStrengthPct = grid.snapStrength
@@ -570,9 +574,9 @@ internal fun CanvasStageView.handleSelectActionMove(event: MotionEvent, px: Floa
                     zoom = baseScale,
                     magneticFieldPx = grid.magneticField,
                     snapStrengthPct = grid.snapStrength,
-                    showGuides = grid.showGuides,
-                    vGuidesNorm = grid.vGuides,
-                    hGuidesNorm = grid.hGuides
+                    showGuides = grid.showGuides || (advancedGridTool && grid.enabled),
+                    vGuidesNorm = AdvancedGridMath.effectiveSnapGuidesNorm(grid, "x", ab.width.toFloat(), baseScale, advancedGridTool),
+                    hGuidesNorm = AdvancedGridMath.effectiveSnapGuidesNorm(grid, "y", ab.height.toFloat(), baseScale, advancedGridTool)
                 )
                 nx += sd.dx
                 ny += sd.dy
@@ -707,10 +711,10 @@ internal fun CanvasStageView.handleSelectActionMove(event: MotionEvent, px: Floa
                 snapEnabled = grid.snap,
                 artboardSnap = grid.artboardSnap,
                 gridEnabled = grid.enabled,
-                showGuides = grid.showGuides,
-                vGuidesNorm = grid.vGuides,
-                hGuidesNorm = grid.hGuides,
-                showPixelGrid = grid.showPixelGrid || advancedGridTool,
+                showGuides = grid.showGuides || (advancedGridTool && grid.enabled),
+                vGuidesNorm = AdvancedGridMath.effectiveSnapGuidesNorm(grid, "x", ab.width.toFloat(), baseScale, advancedGridTool),
+                hGuidesNorm = AdvancedGridMath.effectiveSnapGuidesNorm(grid, "y", ab.height.toFloat(), baseScale, advancedGridTool),
+                showPixelGrid = if (advancedGridTool && grid.enabled) false else grid.showPixelGrid,
                 gridStep = grid.size,
                 baseScale = baseScale,
                 magneticFieldPx = grid.magneticField,

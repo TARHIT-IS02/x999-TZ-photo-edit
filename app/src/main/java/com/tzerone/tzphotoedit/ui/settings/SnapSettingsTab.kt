@@ -9,10 +9,12 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.Toast
 import com.tzerone.tzphotoedit.R
 import com.tzerone.tzphotoedit.model.AppSettingsData
 import com.tzerone.tzphotoedit.model.AppSettingsStore
 import com.tzerone.tzphotoedit.model.GridState
+import com.tzerone.tzphotoedit.ui.dialogs.DialogUiHelpers
 
 internal fun buildSnapSettingsTab(
     ui: SettingsTabUiContext
@@ -23,6 +25,7 @@ internal fun buildSnapSettingsTab(
     val makeSectionLabel = ui.makeSectionLabel
     val makeSectionCard = ui.makeSectionCard
     val addSwitchRow = ui.addSwitchRow
+    val makeActionButton = ui.makeActionButton
     val wrapInScrollPage = ui.wrapInScrollPage
     val themeRefreshHooks = ui.themeRefreshHooks
 
@@ -187,7 +190,7 @@ internal fun buildSnapSettingsTab(
 
             themeRefreshHooks.add { d ->
                 tvLbl.setTextColor(ThemeManager.textPrimary(d))
-                tvVal.setTextColor(ThemeManager.accentPrimary(d))
+                tvVal.setTextColor(ThemeManager.textPrimary(d))
                 ThemeManager.applySeekBarTheme(sb, d)
                 btnMinus.background = ThemeManager.circleButtonDrawable(context, d)
                 ThemeManager.styleOutlineCircleView(btnMinus)
@@ -214,6 +217,38 @@ internal fun buildSnapSettingsTab(
             callbacks.onUpdateGrid(callbacks.getProject().grid.copy(magneticField = v), false)
         }
         root.addView(tuneCard)
+
+        val btnResetSnap = makeActionButton("Reset to default", false, 0) {
+            DialogUiHelpers.showConfirmDialog(
+                context = context,
+                title = "Confirmation :",
+                message = "Are you sure you want to reset all Snap settings to default?",
+                isNested = true
+            ) {
+                val defS = AppSettingsData()
+                val defG = GridState()
+                val updatedS = AppSettingsStore.update(context) {
+                    it.copy(
+                        snapEnabled = defS.snapEnabled,
+                        artboardSnapEnabled = defS.artboardSnapEnabled,
+                        rotationSnapEnabled = defS.rotationSnapEnabled,
+                        positionSnapEnabled = defS.positionSnapEnabled,
+                        defaultSnapStrength = defS.defaultSnapStrength,
+                        defaultMagneticField = defS.defaultMagneticField
+                    )
+                }
+                val nextG = callbacks.getProject().grid.copy(
+                    snap = defG.snap,
+                    artboardSnap = defG.artboardSnap,
+                    snapStrength = defG.snapStrength,
+                    magneticField = defG.magneticField
+                )
+                callbacks.onSettingsChanged(updatedS)
+                callbacks.onUpdateGrid(nextG, true)
+                Toast.makeText(context, "Restored default Snap settings", Toast.LENGTH_SHORT).show()
+            }
+        }
+        root.addView(btnResetSnap)
     }
 
     val syncFromState: (AppSettingsData, GridState) -> Unit = { s, g ->

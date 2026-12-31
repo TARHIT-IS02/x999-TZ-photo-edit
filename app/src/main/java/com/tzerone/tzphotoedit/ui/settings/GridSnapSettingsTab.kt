@@ -14,6 +14,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.Toast
+import com.tzerone.tzphotoedit.ui.dialogs.DialogUiHelpers
 import com.tzerone.tzphotoedit.R
 import com.tzerone.tzphotoedit.engine.AdvancedGridMath
 import com.tzerone.tzphotoedit.engine.GridGuideMath
@@ -54,6 +56,7 @@ internal fun buildGridSnapSettingsTab(
     lateinit var syncGuidesCardUi: (GridState) -> Unit
 
     // Advance Grid control references
+    lateinit var swEnableAdvEngine: TzStretchSwitch
     lateinit var syncAdvanceGridUi: (AppSettingsData, GridState) -> Unit
 
     var showingAdvanceSection = AppSettingsStore.get(context).advancedGridTool
@@ -147,13 +150,21 @@ internal fun buildGridSnapSettingsTab(
         val toggleCard = makeSectionCard()
         swGridOverlay = addSwitchRow(
             toggleCard,
-            "Grid Overlay",
-            "Show canvas grid and quick toolbar",
-            curGrid.enabled,
+            "Normal Grid",
+            "Enable standard grid overlay (turns off Advance Grid)",
+            curGrid.enabled && !curAppSettings.advancedGridTool,
             true
         ) { checked ->
             if (!ui.syncingGridUi) {
-                callbacks.onUpdateGrid(callbacks.getProject().grid.copy(enabled = checked), false)
+                val updatedS = AppSettingsStore.update(context) {
+                    it.copy(advancedGridTool = if (checked) false else it.advancedGridTool)
+                }
+                val nextG = callbacks.getProject().grid.copy(enabled = checked)
+                callbacks.onSettingsChanged(updatedS)
+                callbacks.onUpdateGrid(nextG, false)
+                ui.syncingGridUi = true
+                swEnableAdvEngine.setCheckedSilently(nextG.enabled && updatedS.advancedGridTool)
+                ui.syncingGridUi = false
             }
         }
         swCustomGuides = addSwitchRow(
@@ -494,7 +505,7 @@ internal fun buildGridSnapSettingsTab(
 
         themeRefreshHooks.add { d ->
             tvPosLbl.setTextColor(ThemeManager.textPrimary(d))
-            tvPosPct.setTextColor(ThemeManager.accentPrimary(d))
+            tvPosPct.setTextColor(ThemeManager.textPrimary(d))
             btnPrevG.setTextColor(ThemeManager.textPrimary(d))
             btnPrevG.background = ThemeManager.pillDrawable(context, d, active = false, radiusDp = 6)
             btnNextG.setTextColor(ThemeManager.textPrimary(d))
@@ -722,7 +733,7 @@ internal fun buildGridSnapSettingsTab(
 
             themeRefreshHooks.add { d ->
                 tvLbl.setTextColor(ThemeManager.textPrimary(d))
-                tvVal.setTextColor(ThemeManager.accentPrimary(d))
+                tvVal.setTextColor(ThemeManager.textPrimary(d))
                 ThemeManager.applySeekBarTheme(sb, d)
                 btnMinus.background = ThemeManager.circleButtonDrawable(context, d)
                 ThemeManager.styleOutlineCircleView(btnMinus)
@@ -774,6 +785,39 @@ internal fun buildGridSnapSettingsTab(
         quickRow.addView(btnFit)
         normalContainer.addView(quickRow)
 
+        val btnResetNormal = makeActionButton("Reset to default", false, 0) {
+            DialogUiHelpers.showConfirmDialog(
+                context = context,
+                title = "Confirmation :",
+                message = "Are you sure you want to reset Normal Grid settings to default?",
+                isNested = true
+            ) {
+                val defG = GridState()
+                val defS = AppSettingsData()
+                val updatedS = AppSettingsStore.update(context) {
+                    it.copy(
+                        defaultGridSize = defS.defaultGridSize,
+                        defaultGridOpacity = defS.defaultGridOpacity,
+                        defaultGridColor = defS.defaultGridColor
+                    )
+                }
+                val nextG = callbacks.getProject().grid.copy(
+                    showGuides = defG.showGuides,
+                    size = defG.size,
+                    opacity = defG.opacity,
+                    color = defG.color,
+                    hGuides = defG.hGuides,
+                    vGuides = defG.vGuides
+                )
+                callbacks.onSettingsChanged(updatedS)
+                callbacks.onUpdateGrid(nextG, true)
+                Toast.makeText(context, "Restored default Normal Grid settings", Toast.LENGTH_SHORT).show()
+            }
+        }.apply {
+            (layoutParams as? LinearLayout.LayoutParams)?.topMargin = dp(8)
+        }
+        normalContainer.addView(btnResetNormal)
+
         // =========================================================================
         // SUB-SECTION 2: ADVANCE GRID (Full port of TZ Photo Edit.html Grid Engine)
         // =========================================================================
@@ -813,7 +857,7 @@ internal fun buildGridSnapSettingsTab(
                 for ((v, tv) in btns) {
                     val active = v == currentVal
                     tv.background = ThemeManager.pillDrawable(context, d, active = active, radiusDp = 8)
-                    tv.setTextColor(if (active) ThemeManager.accentPrimary(d) else ThemeManager.textSecondary(d))
+                    tv.setTextColor(if (active) ThemeManager.textPrimary(d) else ThemeManager.textSecondary(d))
                 }
             }
             for ((idx, pair) in items.withIndex()) {
@@ -871,37 +915,29 @@ internal fun buildGridSnapSettingsTab(
         val headerSpacer = View(context).apply {
             layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
         }
-        val btnResetAdv = TextView(context).apply {
-            text = "Reset"
-            textSize = 11.5f
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(dp(10), dp(4), dp(10), dp(4))
-            setOnClickListener {
-                applyAdvGrid(enableEngine = true, gridEnabled = true) { AdvancedGridConfig() }
-            }
-        }
         engineHeaderRow.addView(tvAdvInfoPill)
         engineHeaderRow.addView(headerSpacer)
-        engineHeaderRow.addView(btnResetAdv)
         engineCard.addView(engineHeaderRow)
         themeRefreshHooks.add { d ->
             tvAdvInfoPill.background = ThemeManager.pillDrawable(context, d, active = true, radiusDp = 20)
-            tvAdvInfoPill.setTextColor(ThemeManager.accentPrimary(d))
-            btnResetAdv.background = ThemeManager.pillDrawable(context, d, active = false, radiusDp = 8)
-            btnResetAdv.setTextColor(ThemeManager.dangerColor(d))
+            tvAdvInfoPill.setTextColor(ThemeManager.textPrimary(d))
         }
 
-        val swEnableAdvEngine = addSwitchRow(
+        swEnableAdvEngine = addSwitchRow(
             engineCard,
-            "Use Advance Grid",
-            "Replace normal canvas grid with the 9-mode engine",
-            curAppSettings.advancedGridTool,
+            "Advance Grid",
+            "Enable 9-mode Advance Grid (turns off Normal Grid)",
+            curGrid.enabled && curAppSettings.advancedGridTool,
             true
         ) { checked ->
             if (!ui.syncingGridUi) {
                 val updated = AppSettingsStore.update(context) { it.copy(advancedGridTool = checked) }
+                val nextG = callbacks.getProject().grid.copy(enabled = checked)
                 callbacks.onSettingsChanged(updated)
-                callbacks.onUpdateGrid(callbacks.getProject().grid, false)
+                callbacks.onUpdateGrid(nextG, false)
+                ui.syncingGridUi = true
+                swGridOverlay.setCheckedSilently(nextG.enabled && !updated.advancedGridTool)
+                ui.syncingGridUi = false
             }
         }
         val swAdvShowGrid = addSwitchRow(
@@ -949,8 +985,8 @@ internal fun buildGridSnapSettingsTab(
             for ((mId, cell, tvs) in modeBtns) {
                 val active = mId == currentAdvMode
                 cell.background = ThemeManager.pillDrawable(context, d, active = active, radiusDp = 10)
-                tvs.first.setTextColor(if (active) ThemeManager.accentPrimary(d) else ThemeManager.textPrimary(d))
-                tvs.second.setTextColor(if (active) ThemeManager.accentPrimary(d) else ThemeManager.textSecondary(d))
+                tvs.first.setTextColor(ThemeManager.textPrimary(d))
+                tvs.second.setTextColor(if (active) ThemeManager.textPrimary(d) else ThemeManager.textSecondary(d))
             }
         }
         for (rowIdx in 0 until 3) {
@@ -1013,7 +1049,7 @@ internal fun buildGridSnapSettingsTab(
             for ((v, tv) in presetBtns) {
                 val active = curColsPreset == v && curRowsPreset == v
                 tv.background = ThemeManager.pillDrawable(context, d, active = active, radiusDp = 8)
-                tv.setTextColor(if (active) ThemeManager.accentPrimary(d) else ThemeManager.textSecondary(d))
+                tv.setTextColor(if (active) ThemeManager.textPrimary(d) else ThemeManager.textSecondary(d))
             }
         }
         for (pRow in 0 until 2) {
@@ -1322,10 +1358,24 @@ internal fun buildGridSnapSettingsTab(
         styleCard.addView(lwBox)
         themeRefreshHooks.add { d ->
             tvLwLbl.setTextColor(ThemeManager.textPrimary(d))
-            tvLwVal.setTextColor(ThemeManager.accentPrimary(d))
+            tvLwVal.setTextColor(ThemeManager.textPrimary(d))
             ThemeManager.applySeekBarTheme(sbLw, d)
         }
         advanceContainer.addView(styleCard)
+
+        val btnResetAdvance = makeActionButton("Reset to default", false, 0) {
+            DialogUiHelpers.showConfirmDialog(
+                context = context,
+                title = "Confirmation :",
+                message = "Are you sure you want to reset Advance Grid settings to default?",
+                isNested = true
+            ) {
+                val defAdv = AdvancedGridConfig()
+                applyAdvGrid(enableEngine = true, gridEnabled = true) { defAdv }
+                Toast.makeText(context, "Restored default Advance Grid settings", Toast.LENGTH_SHORT).show()
+            }
+        }
+        advanceContainer.addView(btnResetAdvance)
 
         val modeVisibilityMap = mapOf(
             AdvancedGridConfig.MODE_DIVISIONS to divBox,
@@ -1345,7 +1395,7 @@ internal fun buildGridSnapSettingsTab(
             val cfg = g.advancedGrid.normalized()
             val ab = callbacks.getProject().activeArtboard()
             tvAdvInfoPill.text = AdvancedGridMath.formatInfoLabel(ab.width.toFloat(), ab.height.toFloat(), cfg)
-            swEnableAdvEngine.setCheckedSilently(s.advancedGridTool)
+            swEnableAdvEngine.setCheckedSilently(g.enabled && s.advancedGridTool)
             swAdvShowGrid.setCheckedSilently(g.enabled)
             swAdvRulers.setCheckedSilently(cfg.rulers)
             currentAdvMode = cfg.mode
@@ -1403,7 +1453,7 @@ internal fun buildGridSnapSettingsTab(
 
     val syncFromState: (AppSettingsData, GridState) -> Unit = { s, g ->
         syncGuidesCardUi(g)
-        swGridOverlay.setCheckedSilently(g.enabled)
+        swGridOverlay.setCheckedSilently(g.enabled && !s.advancedGridTool)
         swCustomGuides.setCheckedSilently(g.showGuides)
         setGridSizeSlider(g.size)
         setGridOpacitySlider(g.opacity)
