@@ -74,7 +74,8 @@ data class GridState(
     val rows: Int = 3,
     val cols: Int = 3,
     val hGuides: List<Float> = listOf(0.25f, 0.5f, 0.75f),
-    val vGuides: List<Float> = listOf(0.25f, 0.5f, 0.75f)
+    val vGuides: List<Float> = listOf(0.25f, 0.5f, 0.75f),
+    val advancedGrid: AdvancedGridConfig = AdvancedGridConfig()
 )
 
 data class ArtboardState(

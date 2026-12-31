@@ -372,7 +372,7 @@ internal fun MainActivity.setupFloatingGridBarImpl() {
         }
     }
     binding.btnGridCount.setOnClickListener {
-        showGuideCountDialog()
+        showGridSlidersBottomPopup()
     }
     binding.btnGridSettings.setOnClickListener {
         openGridSnapSettings()
@@ -430,31 +430,37 @@ internal fun MainActivity.syncFloatingGridBarImpl() {
         val hasH = project.grid.hGuides.isNotEmpty()
         val hasV = project.grid.vGuides.isNotEmpty()
 
-        binding.btnGridAddH.background = boxBg()
-        binding.btnGridAddH.setTextColor(txtPri)
-        binding.btnGridSubH.background = boxBg()
-        binding.btnGridSubH.setTextColor(txtPri)
-        binding.btnGridSubH.alpha = if (hasH) 1f else 0.45f
+        // Replace cluttered +H/-H/+V/-V buttons with the compact bottom-docked Sliders popup
+        binding.btnGridAddH.visibility = View.GONE
+        binding.btnGridSubH.visibility = View.GONE
+        binding.btnGridAddV.visibility = View.GONE
+        binding.btnGridSubV.visibility = View.GONE
+
+        val advOn = cachedAdvancedGridTool ?: AppSettingsStore.get(this).advancedGridTool.also {
+            cachedAdvancedGridTool = it
+        }
         binding.btnGridClearH.background = boxBg()
         binding.btnGridClearH.setTextColor(danger)
         binding.btnGridClearH.alpha = if (hasH) 1f else 0.45f
+        binding.btnGridClearH.visibility = if (advOn) View.GONE else View.VISIBLE
 
-        binding.btnGridAddV.background = boxBg()
-        binding.btnGridAddV.setTextColor(txtPri)
-        binding.btnGridSubV.background = boxBg()
-        binding.btnGridSubV.setTextColor(txtPri)
-        binding.btnGridSubV.alpha = if (hasV) 1f else 0.45f
         binding.btnGridClearV.background = boxBg()
         binding.btnGridClearV.setTextColor(danger)
         binding.btnGridClearV.alpha = if (hasV) 1f else 0.45f
+        binding.btnGridClearV.visibility = if (advOn) View.GONE else View.VISIBLE
+
+        binding.btnGridCount.visibility = View.VISIBLE
+        binding.btnGridCount.text = if (advOn) "Sliders" else "Cols / Rows"
+        binding.btnGridCount.background = boxBg()
+        binding.btnGridCount.setTextColor(txtPri)
 
         binding.btnGridPos.background = boxBg()
         binding.btnGridPos.setTextColor(txtPri)
+        binding.btnGridPos.visibility = if (advOn) View.GONE else View.VISIBLE
         binding.btnGridDelGuide.background = boxBg()
         binding.btnGridDelGuide.setColorFilter(danger)
         binding.btnGridDelGuide.alpha = if (binding.canvasStage.selectedGuideIndex >= 0) 1f else 0.45f
-        binding.btnGridCount.background = boxBg()
-        binding.btnGridCount.setTextColor(txtPri)
+        binding.btnGridDelGuide.visibility = if (advOn) View.GONE else View.VISIBLE
         binding.btnGridSettings.background = boxBg()
         binding.btnGridSettings.setColorFilter(txtPri)
     }
@@ -770,7 +776,8 @@ internal fun MainActivity.applyAppSettingsImpl(settings: AppSettingsData) {
 
 internal fun MainActivity.syncGridOverlayStateImpl() {
     if (!isBindingInitialized) return
-    if (!project.grid.enabled && binding.gridOverlayView.visibility != View.VISIBLE) return
+    val hasRulers = project.grid.advancedGrid.rulers
+    if (!project.grid.enabled && !hasRulers && binding.gridOverlayView.visibility != View.VISIBLE) return
     val advancedGrid = cachedAdvancedGridTool ?: AppSettingsStore.get(this).advancedGridTool.also {
         cachedAdvancedGridTool = it
     }
@@ -784,7 +791,308 @@ internal fun MainActivity.syncGridOverlayStateImpl() {
         baseScale = metrics[2],
         artboardWidth = metrics[3],
         artboardHeight = metrics[4],
-        guideHighlightColor = ThemeManager.accentPrimary(dark)
+        guideHighlightColor = ThemeManager.accentPrimary(dark),
+        isDark = dark
     )
 }
 
+
+
+/**
+ * Bottom-docked, symmetrical popup for controlling Columns & Rows (with Sync toggle + Reset)
+ * without covering the artboard so grid lines stay clearly visible above it.
+ */
+internal fun MainActivity.showGridSlidersBottomPopup() {
+    val dark = ThemeManager.isDark(this)
+    val advOn = cachedAdvancedGridTool ?: AppSettingsStore.get(this).advancedGridTool.also {
+        cachedAdvancedGridTool = it
+    }
+    val bgCard = ThemeManager.cardBg(dark)
+    val txtPri = ThemeManager.textPrimary(dark)
+    val txtSec = ThemeManager.textSecondary(dark)
+    val accent = ThemeManager.accentPrimary(dark)
+    val danger = ThemeManager.dangerColor(dark)
+    val topRadius = dp(16).toFloat()
+
+    val card = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16), dp(12), dp(16), dp(16))
+        background = GradientDrawable().apply {
+            setColor(bgCard)
+            cornerRadii = floatArrayOf(topRadius, topRadius, topRadius, topRadius, 0f, 0f, 0f, 0f)
+            setStroke(dp(1), ThemeManager.dividerColor(dark))
+        }
+    }
+
+    // Header row: title + live badge + reset + done
+    val hdr = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, 0, 0, dp(8))
+    }
+    val tvTitle = TextView(this).apply {
+        text = if (advOn) "Advance Grid Sliders" else "Columns & Rows"
+        textSize = 14.5f
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(txtPri)
+        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+    }
+    val btnReset = TextView(this).apply {
+        text = "Reset"
+        textSize = 12f
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(danger)
+        setPadding(dp(10), dp(5), dp(10), dp(5))
+        background = ThemeManager.pillDrawable(this@showGridSlidersBottomPopup, dark, active = false, radiusDp = 8)
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { marginEnd = dp(8) }
+    }
+    val btnClose = TextView(this).apply {
+        text = "DONE"
+        textSize = 12f
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(accent)
+        setPadding(dp(8), dp(5), dp(4), dp(5))
+    }
+    hdr.addView(tvTitle)
+    hdr.addView(btnReset)
+    hdr.addView(btnClose)
+    card.addView(hdr)
+
+    // Sync toggle row
+    val syncRow = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(2), dp(4), dp(2), dp(8))
+    }
+    syncRow.addView(TextView(this).apply {
+        text = "Sync Columns & Rows"
+        textSize = 12.5f
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(txtSec)
+        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+    })
+    val swSync = com.google.android.material.switchmaterial.SwitchMaterial(this).apply {
+        isChecked = if (advOn) project.grid.advancedGrid.linkColsRows else true
+    }
+    syncRow.addView(swSync)
+    card.addView(syncRow)
+
+    var syncing = false
+
+    fun addSliderRow(
+        label: String,
+        minVal: Int,
+        maxVal: Int,
+        initialVal: Int,
+        suffix: String,
+        onChange: (Int) -> Unit
+    ): (Int) -> Unit {
+        val wrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(2), 0, dp(6))
+        }
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val tvLbl = TextView(this).apply {
+            text = label
+            textSize = 12.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(txtPri)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val tvVal = TextView(this).apply {
+            text = "$initialVal$suffix"
+            textSize = 12.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(accent)
+        }
+        top.addView(tvLbl)
+        top.addView(tvVal)
+        val sb = SeekBar(this).apply {
+            max = (maxVal - minVal).coerceAtLeast(1)
+            progress = (initialVal.coerceIn(minVal, maxVal) - minVal)
+            ThemeManager.applySeekBarTheme(this, dark)
+        }
+        sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val v = minVal + progress
+                tvVal.text = "$v$suffix"
+                if (fromUser && !syncing) onChange(v)
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+        })
+        wrap.addView(top)
+        wrap.addView(sb)
+        card.addView(wrap)
+        return { v: Int ->
+            val cl = v.coerceIn(minVal, maxVal)
+            sb.progress = cl - minVal
+            tvVal.text = "$cl$suffix"
+        }
+    }
+
+    if (advOn) {
+        val cfg0 = project.grid.advancedGrid.normalized()
+        lateinit var setColsUi: (Int) -> Unit
+        lateinit var setRowsUi: (Int) -> Unit
+        lateinit var setOpacUi: (Int) -> Unit
+
+        fun commitAdv(transform: (com.tzerone.tzphotoedit.model.AdvancedGridConfig) -> com.tzerone.tzphotoedit.model.AdvancedGridConfig) {
+            val nextAdv = transform(project.grid.advancedGrid).normalized()
+            val nextGrid = project.grid.copy(enabled = true, advancedGrid = nextAdv)
+            project = project.copy(grid = nextGrid)
+            binding.canvasStage.project = project
+            binding.canvasStage.grid = nextGrid
+            AppSettingsStore.update(this) { it.copy(defaultAdvancedGrid = nextAdv) }
+            syncGridOverlayState()
+            syncFloatingGridBar()
+        }
+
+        swSync.setOnCheckedChangeListener { _, checked ->
+            if (!syncing) commitAdv { it.copy(linkColsRows = checked) }
+        }
+
+        setColsUi = addSliderRow("Columns", 2, 64, cfg0.cols, "") { v ->
+            val linked = swSync.isChecked
+            syncing = true
+            if (linked) setRowsUi(v)
+            syncing = false
+            commitAdv { if (linked) it.copy(cols = v, rows = v) else it.copy(cols = v) }
+        }
+        setRowsUi = addSliderRow("Rows", 2, 64, cfg0.rows, "") { v ->
+            val linked = swSync.isChecked
+            syncing = true
+            if (linked) setColsUi(v)
+            syncing = false
+            commitAdv { if (linked) it.copy(cols = v, rows = v) else it.copy(rows = v) }
+        }
+        setOpacUi = addSliderRow("Line Opacity", 5, 100, cfg0.opacity, "%") { v ->
+            commitAdv { it.copy(opacity = v) }
+        }
+
+        // Quick preset chips
+        val presetRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(4), 0, 0)
+        }
+        for (p in listOf(4, 8, 12, 16, 20, 32)) {
+            presetRow.addView(TextView(this).apply {
+                text = "${p}×${p}"
+                textSize = 11f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(txtPri)
+                gravity = Gravity.CENTER
+                isSingleLine = true
+                background = ThemeManager.pillDrawable(this@showGridSlidersBottomPopup, dark, active = false, radiusDp = 8)
+                setPadding(dp(4), dp(7), dp(4), dp(7))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (p != 32) marginEnd = dp(4)
+                }
+                setOnClickListener {
+                    syncing = true
+                    setColsUi(p)
+                    setRowsUi(p)
+                    syncing = false
+                    commitAdv { it.copy(mode = com.tzerone.tzphotoedit.model.AdvancedGridConfig.MODE_DIVISIONS, cols = p, rows = p) }
+                }
+            })
+        }
+        card.addView(presetRow)
+
+        btnReset.setOnClickListener {
+            val def = com.tzerone.tzphotoedit.model.AdvancedGridConfig()
+            syncing = true
+            swSync.isChecked = def.linkColsRows
+            setColsUi(def.cols)
+            setRowsUi(def.rows)
+            setOpacUi(def.opacity)
+            syncing = false
+            commitAdv { def }
+        }
+    } else {
+        lateinit var setHUi: (Int) -> Unit
+        lateinit var setVUi: (Int) -> Unit
+
+        fun applyNormalGuides(h: Int, v: Int) {
+            binding.canvasStage.applyGuideCount(h, v)
+            syncGridOverlayState()
+            syncFloatingGridBar()
+        }
+
+        setHUi = addSliderRow("Rows (Horizontal)", 0, 50, project.grid.hGuides.size.coerceIn(0, 50), "") { r ->
+            val c = if (swSync.isChecked) r else project.grid.vGuides.size.coerceIn(0, 50)
+            syncing = true
+            if (swSync.isChecked) setVUi(c)
+            syncing = false
+            applyNormalGuides(r, c)
+        }
+        setVUi = addSliderRow("Columns (Vertical)", 0, 50, project.grid.vGuides.size.coerceIn(0, 50), "") { c ->
+            val r = if (swSync.isChecked) c else project.grid.hGuides.size.coerceIn(0, 50)
+            syncing = true
+            if (swSync.isChecked) setHUi(r)
+            syncing = false
+            applyNormalGuides(r, c)
+        }
+
+        val presetRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(4), 0, 0)
+        }
+        for (pair in listOf("2×2" to 2, "3×3" to 3, "4×4" to 4, "5×5" to 5, "Clear" to 0)) {
+            presetRow.addView(TextView(this).apply {
+                text = pair.first
+                textSize = 11.5f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(if (pair.second == 0) danger else txtPri)
+                gravity = Gravity.CENTER
+                isSingleLine = true
+                background = ThemeManager.pillDrawable(this@showGridSlidersBottomPopup, dark, active = false, radiusDp = 8)
+                setPadding(dp(4), dp(7), dp(4), dp(7))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (pair.second != 0) marginEnd = dp(4)
+                }
+                setOnClickListener {
+                    syncing = true
+                    setHUi(pair.second)
+                    setVUi(pair.second)
+                    syncing = false
+                    applyNormalGuides(pair.second, pair.second)
+                }
+            })
+        }
+        card.addView(presetRow)
+
+        btnReset.setOnClickListener {
+            syncing = true
+            setHUi(3)
+            setVUi(3)
+            syncing = false
+            applyNormalGuides(3, 3)
+        }
+    }
+
+    val dlg = android.app.Dialog(this).apply {
+        requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        setContentView(card)
+        setCanceledOnTouchOutside(true)
+    }
+    btnClose.setOnClickListener { dlg.dismiss() }
+    dlg.window?.apply {
+        setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        decorView.setPadding(0, 0, 0, 0)
+        setGravity(Gravity.BOTTOM)
+        setLayout(
+            android.view.WindowManager.LayoutParams.MATCH_PARENT,
+            android.view.WindowManager.LayoutParams.WRAP_CONTENT
+        )
+        setDimAmount(0.18f)
+        addFlags(android.view.WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
+    }
+    dlg.show()
+}

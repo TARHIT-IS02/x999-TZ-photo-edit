@@ -453,7 +453,8 @@ internal fun ProjectState.Companion.fromJsonImpl(obj: JSONObject): ProjectState 
             rows = gj.optInt("rows", defaultG.rows),
             cols = gj.optInt("cols", defaultG.cols),
             hGuides = if (hgArr != null) List(hgArr.length()) { k -> hgArr.optDouble(k, 0.5).toFloat() } else defaultG.hGuides,
-            vGuides = if (vgArr != null) List(vgArr.length()) { k -> vgArr.optDouble(k, 0.5).toFloat() } else defaultG.vGuides
+            vGuides = if (vgArr != null) List(vgArr.length()) { k -> vgArr.optDouble(k, 0.5).toFloat() } else defaultG.vGuides,
+            advancedGrid = AdvancedGridConfig.fromJson(gj.optJSONObject("adv"))
         )
     } else GridState()
 

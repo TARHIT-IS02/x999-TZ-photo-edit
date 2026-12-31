@@ -33,6 +33,7 @@ object SettingsBackupCodec {
         put("cols", grid.cols)
         put("hg", JSONArray().apply { grid.hGuides.forEach { put(it.toDouble()) } })
         put("vg", JSONArray().apply { grid.vGuides.forEach { put(it.toDouble()) } })
+        put("adv", grid.advancedGrid.toJson())
     }
 
     fun gridFromJson(gj: JSONObject?): GridState {
@@ -54,7 +55,8 @@ object SettingsBackupCodec {
             rows = gj.optInt("rows", def.rows),
             cols = gj.optInt("cols", def.cols),
             hGuides = if (hgArr != null) List(hgArr.length()) { k -> hgArr.optDouble(k, 0.5).toFloat() } else def.hGuides,
-            vGuides = if (vgArr != null) List(vgArr.length()) { k -> vgArr.optDouble(k, 0.5).toFloat() } else def.vGuides
+            vGuides = if (vgArr != null) List(vgArr.length()) { k -> vgArr.optDouble(k, 0.5).toFloat() } else def.vGuides,
+            advancedGrid = AdvancedGridConfig.fromJson(gj.optJSONObject("adv"))
         )
     }
 

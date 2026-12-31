@@ -58,7 +58,8 @@ object SettingsDialogController {
     internal enum class SettingsTab(val title: String) {
         APPEARANCE("Appearance"),
         TOOLS_MODIFIER("Tools Modifier"),
-        GRID_SNAP("Grid & Snap"),
+        GRID("Grid"),
+        SNAP("Snap"),
         ADVANCED("Advanced Tools"),
         BACKUP("Backup & Reset")
     }
@@ -561,7 +562,9 @@ object SettingsDialogController {
         val (pageGridSnap, syncGridSnapTab) = buildGridSnapSettingsTab(settingsTabUi) { d ->
             // theme callback handled by refreshDialogTheme
         }
-        pageViews[SettingsTab.GRID_SNAP] = pageGridSnap
+        pageViews[SettingsTab.GRID] = pageGridSnap
+        val (pageSnap, syncSnapTab) = buildSnapSettingsTab(settingsTabUi)
+        pageViews[SettingsTab.SNAP] = pageSnap
 
         // =========================================================================
         // TAB 4: ADVANCED TOOLS
@@ -735,6 +738,7 @@ object SettingsDialogController {
             val g = callbacks.getProject().grid
             settingsTabUi.syncingGridUi = true
             syncGridSnapTab(s, g)
+            syncSnapTab(s, g)
             swDragToSelect.setCheckedSilently(s.dragToSelectEnabled)
             swMarkToSelect.setCheckedSilently(s.markToSelectEnabled)
             swHighContrastAnts.setCheckedSilently(s.cutoutHighContrastAnts)

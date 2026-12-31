@@ -58,6 +58,7 @@ internal fun ProjectState.toJsonImpl(): JSONObject {
         put("cols", grid.cols)
         put("hg", floatsToJson(grid.hGuides))
         put("vg", floatsToJson(grid.vGuides))
+        put("adv", grid.advancedGrid.toJson())
     }
     obj.put("grid", gj)
 

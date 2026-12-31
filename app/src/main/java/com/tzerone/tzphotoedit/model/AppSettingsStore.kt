@@ -31,7 +31,8 @@ data class AppSettingsData(
     val footerShowShapes: Boolean = true,
     val footerShowBg: Boolean = true,
     val footerShowEffectsTab: Boolean = true,
-    val effectsEnabled: Boolean = true
+    val effectsEnabled: Boolean = true,
+    val defaultAdvancedGrid: AdvancedGridConfig = AdvancedGridConfig()
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("snapEnabled", snapEnabled)
@@ -60,6 +61,7 @@ data class AppSettingsData(
         put("footerShowBg", footerShowBg)
         put("footerShowEffectsTab", footerShowEffectsTab)
         put("effectsEnabled", effectsEnabled)
+        put("defaultAdvancedGrid", defaultAdvancedGrid.toJson())
     }
 
     companion object {
@@ -100,7 +102,8 @@ data class AppSettingsData(
                 footerShowShapes = obj.optBoolean("footerShowShapes", def.footerShowShapes),
                 footerShowBg = obj.optBoolean("footerShowBg", def.footerShowBg),
                 footerShowEffectsTab = obj.optBoolean("footerShowEffectsTab", def.footerShowEffectsTab),
-                effectsEnabled = obj.optBoolean("effectsEnabled", def.effectsEnabled)
+                effectsEnabled = obj.optBoolean("effectsEnabled", def.effectsEnabled),
+                defaultAdvancedGrid = AdvancedGridConfig.fromJson(obj.optJSONObject("defaultAdvancedGrid"))
             )
         }
     }
