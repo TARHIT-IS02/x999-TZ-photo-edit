@@ -414,6 +414,14 @@ internal fun StageOverlayRenderer.drawShapeBuilderOverlayImpl(
         isCut -> Color.parseColor("#0D9488")
         else -> Color.parseColor("#475569")
     }
+    val cellDashEffect = getCachedCutoutDash(uiInvScale, 0f)
+    val cellBorderColor = if (isCut) Color.argb(225, 13, 148, 136) else Color.argb(225, 226, 232, 240)
+    val cellBorderWidth = 1.4f * uiInvScale
+    val cellShadowWidth = 2.0f * uiInvScale
+    sbCellStrokePaint.color = cellBorderColor
+    sbCellStrokePaint.strokeWidth = cellBorderWidth
+    sbCellStrokePaint.pathEffect = cellDashEffect
+    selShadowPaint.strokeWidth = cellShadowWidth
     for (cell in session.cells) {
         if (cell.deleted) continue
         val isHi = cell.id in session.highlightedCellIds
@@ -459,10 +467,6 @@ internal fun StageOverlayRenderer.drawShapeBuilderOverlayImpl(
                 pattern = ShapeBuilderOverlayRenderer.Pattern.DOTS
             )
         } else {
-            sbCellStrokePaint.color = if (isCut) Color.argb(225, 13, 148, 136) else Color.argb(225, 226, 232, 240)
-            sbCellStrokePaint.strokeWidth = 1.4f * uiInvScale
-            sbCellStrokePaint.pathEffect = getCachedCutoutDash(uiInvScale, 0f)
-            selShadowPaint.strokeWidth = 2.0f * uiInvScale
             canvas.drawPath(cell.path, selShadowPaint)
             canvas.drawPath(cell.path, sbCellStrokePaint)
         }

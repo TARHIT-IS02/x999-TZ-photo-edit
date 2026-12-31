@@ -305,6 +305,7 @@ object VectorBooleanEngine {
     /**
      * Executes single-shot Pathfinder / Boolean operation on selected vector-capable layers
      * (`ShapeLayer`, `TextLayer`, `BezierLayer`, `ArrowLayer`) in project Z-order.
+     * The geometry lives in [PathfinderEngine].
      */
     fun executeBooleanOp(
         context: Context,
@@ -312,96 +313,14 @@ object VectorBooleanEngine {
         selectedIds: Set<String>,
         op: VectorBooleanOp
     ): Pair<ProjectState, String?>? {
-        val ordered = project.layers.filter { it.id in selectedIds && isBooleanSupported(it) }
-        if (ordered.size < 2) return null
-
-        val extracted = ordered.map { layer ->
-            val raw = extractWorldVectorPath(context, layer)
-            raw.fillType = Path.FillType.WINDING
-            val cleaned = if (!raw.isEmpty) {
-                val s = sanitizePath(raw, flatStepPx = 0.4f)
-                if (!s.isEmpty) {
-                    s.fillType = Path.FillType.WINDING
-                    s
-                } else {
-                    raw
-                }
-            } else {
-                raw
-            }
-            layer to cleaned
+        val pathfinderOp = when (op) {
+            VectorBooleanOp.UNITE -> PathfinderOp.UNITE
+            VectorBooleanOp.SUBTRACT -> PathfinderOp.MINUS_FRONT
+            VectorBooleanOp.INTERSECT -> PathfinderOp.INTERSECT
+            VectorBooleanOp.EXCLUDE -> PathfinderOp.EXCLUDE
         }
-        val closedEntries = extracted.filter { (layer, path) -> !isOpenVectorLayer(layer, path) && hasNonEmptyArea(path) }
-        val openLayers = extracted.filter { (layer, path) -> isOpenVectorLayer(layer, path) }.map { it.first }
-        if (closedEntries.isEmpty()) {
-            // Only open lines/paths selected: keep all paths intact (never auto-erase lines)
-            return project to openLayers.firstOrNull()?.id
-        }
-
-        // Preserve any closed filled layers separately from stroke-only layers during boolean ops
-        var resultPath = Path(closedEntries.first().second).apply { fillType = Path.FillType.WINDING }
-        val pathOp = when (op) {
-            VectorBooleanOp.UNITE -> Path.Op.UNION
-            VectorBooleanOp.SUBTRACT -> Path.Op.DIFFERENCE
-            VectorBooleanOp.INTERSECT -> Path.Op.INTERSECT
-            VectorBooleanOp.EXCLUDE -> Path.Op.XOR
-        }
-        for (i in 1 until closedEntries.size) {
-            val next = Path(closedEntries[i].second).apply { fillType = Path.FillType.WINDING }
-            val out = Path()
-            val ok = out.op(resultPath, next, pathOp)
-            if (!ok) {
-                // Retry once after re-sanitizing both operands for complex SVG contours
-                val cleanA = sanitizePath(resultPath, flatStepPx = 0.3f).apply { fillType = Path.FillType.WINDING }
-                val cleanB = sanitizePath(next, flatStepPx = 0.3f).apply { fillType = Path.FillType.WINDING }
-                val retry = Path()
-                if (!retry.op(cleanA, cleanB, pathOp)) return null
-                resultPath = retry.apply { fillType = Path.FillType.WINDING }
-            } else {
-                resultPath = out.apply { fillType = Path.FillType.WINDING }
-            }
-        }
-        val finalClean = sanitizePath(resultPath, flatStepPx = 0.35f)
-        if (!finalClean.isEmpty && hasNonEmptyArea(finalClean)) {
-            resultPath = finalClean.apply { fillType = Path.FillType.WINDING }
-        }
-
-        if (!hasNonEmptyArea(resultPath)) {
-            return project to openLayers.firstOrNull()?.id
-        }
-
-        val closedLayers = closedEntries.map { it.first }
-        val templateLayer = closedLayers.firstOrNull { l ->
-            l is ShapeLayer && l.effectiveFillType() != FillType.NONE && l.fillOpacity > 0
-        } ?: closedLayers.firstOrNull { it is ShapeLayer } ?: closedLayers.first()
-        val newId = "shp_bool_${System.currentTimeMillis()}_${MediaImportHelper.nextSequenceId()}"
-        val labelName = when (op) {
-            VectorBooleanOp.UNITE -> "Merged Shape"
-            VectorBooleanOp.SUBTRACT -> "Subtracted Shape"
-            VectorBooleanOp.INTERSECT -> "Intersected Shape"
-            VectorBooleanOp.EXCLUDE -> "Excluded Shape"
-        }
-        val created = serializeWorldPathToShapeLayer(resultPath, templateLayer, newId, labelName)
-            ?: return project to null
-
-        val consumedIds = closedLayers.map { it.id }.toSet()
-        val insertIdx = project.layers.indexOfLast { it.id in consumedIds }.coerceAtLeast(0)
-        val remaining = ArrayList<CanvasLayer>(project.layers.size)
-        var inserted = false
-        for (i in project.layers.indices) {
-            val layer = project.layers[i]
-            if (layer.id in consumedIds) {
-                if (i == insertIdx && !inserted) {
-                    remaining.add(created)
-                    inserted = true
-                }
-            } else {
-                // Keep open lines / stroke-only paths intact in the layer stack
-                remaining.add(layer)
-            }
-        }
-        if (!inserted) remaining.add(created)
-        return project.copy(layers = remaining) to created.id
+        return PathfinderEngine.execute(context, project, selectedIds, pathfinderOp)
+            ?.let { (updated, ids) -> updated to ids.firstOrNull() }
     }
 
     data class ShapeBuilderCell(

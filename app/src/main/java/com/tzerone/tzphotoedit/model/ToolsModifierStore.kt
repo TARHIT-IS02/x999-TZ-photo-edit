@@ -106,7 +106,7 @@ object ToolsModifierStore {
             ToolEntry("shape_split_grid", "split grid"),
             ToolEntry("shape_mirror", "Mirror Tool"),
             ToolEntry("shape_logo_grid", "logo grid"),
-            ToolEntry("vector_path", "path"),
+            ToolEntry("vector_path", "offset path"),
             ToolEntry("text_to_shape", "to shape"),
             ToolEntry("to_image", "to image")
         )
@@ -214,7 +214,7 @@ object ToolsModifierStore {
             ToolEntry("shape_boolean", "pathfinder"),
             ToolEntry("shape_builder", "shape builder"),
             ToolEntry("shape_blend", "blend tool"),
-            ToolEntry("vector_path", "path"),
+            ToolEntry("vector_path", "offset path"),
             ToolEntry("rotate_copy", "rotate copy"),
             ToolEntry("shape_split_grid", "split grid"),
                 // Effects, lighting, mask, 3D & convert

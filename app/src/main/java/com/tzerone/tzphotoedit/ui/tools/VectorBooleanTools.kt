@@ -16,6 +16,8 @@ import com.tzerone.tzphotoedit.engine.ShapeBuilderMode
 import com.tzerone.tzphotoedit.engine.RecognizedShaperKind
 import com.tzerone.tzphotoedit.engine.MirrorAndVectorPaintEngine
 import com.tzerone.tzphotoedit.engine.ShaperEngine
+import com.tzerone.tzphotoedit.engine.PathfinderEngine
+import com.tzerone.tzphotoedit.engine.PathfinderOp
 import com.tzerone.tzphotoedit.engine.VectorBooleanEngine
 import com.tzerone.tzphotoedit.engine.VectorBooleanOp
 import com.tzerone.tzphotoedit.model.CanvasLayer
@@ -85,33 +87,7 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                 }
                 left.addView(tvStatus)
 
-                val row = LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                    )
-                    setPadding(0, dp(2), 0, dp(2))
-                }
-
-                fun addBoolCard(iconRes: Int, label: String, onClick: () -> Unit) {
-                    val card = createProBoxyCard(
-                        iconRes = iconRes,
-                        label = label,
-                        active = false,
-                        widthDp = 72,
-                        heightDp = 68,
-                        onClick = onClick
-                    ).apply {
-                        layoutParams = LinearLayout.LayoutParams(0, dp(64), 1f).apply {
-                            setMargins(dp(4), dp(2), dp(4), dp(2))
-                        }
-                    }
-                    row.addView(card)
-                }
-
-                fun runOp(op: VectorBooleanOp) {
+                fun runOp(op: PathfinderOp) {
                     val curProj = getProject()
                     val curTargets = resolveVectorTargets(curProj, getSelectedLayer(), getSelectedLayerIds())
                     if (curTargets.size < 2) {
@@ -123,9 +99,9 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                         return
                     }
                     val ids = curTargets.mapTo(LinkedHashSet()) { it.id }
-                    val res = VectorBooleanEngine.executeBooleanOp(context, curProj, ids, op)
-                    val newId = res?.second
-                    if (res == null || newId == null) {
+                    val res = PathfinderEngine.execute(context, curProj, ids, op)
+                    val newIds = res?.second
+                    if (res == null || newIds == null || newIds.isEmpty()) {
                         Toast.makeText(
                             context,
                             "No overlapping area to create ${op.label}",
@@ -134,18 +110,74 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                         return
                     }
                     updateProjectLive(res.first)
-                    onSelectLayerIds(setOf(newId))
-                    onRestoreSelection(newId)
-                    Toast.makeText(context, "${op.label} applied (editable shape)", Toast.LENGTH_SHORT).show()
+                    onSelectLayerIds(newIds)
+                    onRestoreSelection(newIds.first())
+                    val countLabel = if (newIds.size == 1) "editable shape" else "${newIds.size} shapes"
+                    Toast.makeText(context, "${op.label} applied ($countLabel)", Toast.LENGTH_SHORT).show()
                     refreshActiveTool()
                 }
 
-                addBoolCard(R.drawable.ic_boolean_unite, "Unite") { runOp(VectorBooleanOp.UNITE) }
-                addBoolCard(R.drawable.ic_boolean_subtract, "Subtract") { runOp(VectorBooleanOp.SUBTRACT) }
-                addBoolCard(R.drawable.ic_boolean_intersect, "Intersect") { runOp(VectorBooleanOp.INTERSECT) }
-                addBoolCard(R.drawable.ic_boolean_exclude, "Exclude") { runOp(VectorBooleanOp.EXCLUDE) }
+                fun addBoolCard(targetRow: LinearLayout, iconRes: Int, label: String, onClick: () -> Unit) {
+                    val card = createProBoxyCard(
+                        iconRes = iconRes,
+                        label = label,
+                        active = false,
+                        widthDp = 68,
+                        heightDp = 62,
+                        onClick = onClick
+                    ).apply {
+                        layoutParams = LinearLayout.LayoutParams(dp(68), dp(62)).apply {
+                            setMargins(dp(3), dp(2), dp(3), dp(2))
+                        }
+                    }
+                    targetRow.addView(card)
+                }
 
-                left.addView(row)
+                val scroll = HorizontalScrollView(context).apply {
+                    isHorizontalScrollBarEnabled = false
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    )
+                }
+                bindScrollMemory("pathfinder_cards", scroll)
+
+                val rowWrap = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    )
+                }
+
+                // Row 1: Shape Modes (Unite, Subtract/Minus Front, Intersect, Exclude)
+                val shapeModesRow = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(2), 0, dp(2))
+                }
+                addBoolCard(shapeModesRow, R.drawable.ic_boolean_unite, "Unite") { runOp(PathfinderOp.UNITE) }
+                addBoolCard(shapeModesRow, R.drawable.ic_boolean_subtract, "Subtract") { runOp(PathfinderOp.MINUS_FRONT) }
+                addBoolCard(shapeModesRow, R.drawable.ic_boolean_intersect, "Intersect") { runOp(PathfinderOp.INTERSECT) }
+                addBoolCard(shapeModesRow, R.drawable.ic_boolean_exclude, "Exclude") { runOp(PathfinderOp.EXCLUDE) }
+                addBoolCard(shapeModesRow, R.drawable.ic_boolean_minus_back, "Minus Back") { runOp(PathfinderOp.MINUS_BACK) }
+
+                // Row 2: Pathfinders (Divide, Trim, Merge, Crop, Outline)
+                val pathfindersRow = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(2), 0, dp(2))
+                }
+                addBoolCard(pathfindersRow, R.drawable.ic_boolean_divide, "Divide") { runOp(PathfinderOp.DIVIDE) }
+                addBoolCard(pathfindersRow, R.drawable.ic_boolean_trim, "Trim") { runOp(PathfinderOp.TRIM) }
+                addBoolCard(pathfindersRow, R.drawable.ic_boolean_merge, "Merge") { runOp(PathfinderOp.MERGE) }
+                addBoolCard(pathfindersRow, R.drawable.ic_boolean_crop, "Crop") { runOp(PathfinderOp.CROP) }
+                addBoolCard(pathfindersRow, R.drawable.ic_boolean_outline, "Outline") { runOp(PathfinderOp.OUTLINE) }
+
+                rowWrap.addView(shapeModesRow)
+                rowWrap.addView(pathfindersRow)
+                scroll.addView(rowWrap)
+                left.addView(scroll)
             }
             return true
         }

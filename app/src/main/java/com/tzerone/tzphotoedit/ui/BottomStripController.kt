@@ -356,14 +356,7 @@ class BottomStripController(
                     callbacks.hideStylesPopup()
                     optionExpandController.openTool("shape_builder", "Shape Builder")
                 }
-                addStripAction(R.drawable.ic_blend_mode, "blend tool", toolKey = "shape_blend") {
-                    callbacks.hideStylesPopup()
-                    optionExpandController.openTool("shape_blend", "Blend Tool")
-                }
-                addStripAction(R.drawable.ic_offset_path, "offset path", toolKey = "vector_path") {
-                    callbacks.hideStylesPopup()
-                    optionExpandController.openTool("vector_path", "Offset Path")
-                }
+
             }
             addStripAction(R.drawable.ic_merge_layers, "merge") {
                 callbacks.hideStylesPopup()
@@ -760,7 +753,7 @@ class BottomStripController(
                         "text_3d" -> addStripAction(R.drawable.ic_3d, entry.label, toolKey = "text_3d") { maybeHideStyles(); optionExpandController.openTool("text_3d", "3D Text") }
                         "text_3d_shadow" -> addStripAction(R.drawable.ic_3d_shadow, entry.label, toolKey = "text_3d_shadow") { maybeHideStyles(); optionExpandController.openTool("text_3d_shadow", "3D Shadow") }
                         "layer_mask" -> if (!isMulti) addStripAction(R.drawable.ic_mask, entry.label, toolKey = "layer_mask") { maybeHideStyles(); optionExpandController.openTool("layer_mask", "Mask") }
-                        "vector_path" -> addStripAction(R.drawable.ic_offset_path, entry.label, toolKey = "vector_path") {
+                        "vector_path" -> addStripAction(R.drawable.ic_offset_path, "offset path", toolKey = "vector_path") {
                             maybeHideStyles()
                             optionExpandController.openTool("vector_path", "Offset Path")
                         }
@@ -884,7 +877,7 @@ class BottomStripController(
                                 }
                             }
                             "vector_path" -> if (anyVector) {
-                                addStripAction(R.drawable.ic_offset_path, entry.label, toolKey = "vector_path") {
+                                addStripAction(R.drawable.ic_offset_path, "offset path", toolKey = "vector_path") {
                                     optionExpandController.openTool("vector_path", "Offset Path")
                                 }
                             }
@@ -919,7 +912,7 @@ class BottomStripController(
                             "shape_builder" -> if (isMulti && anyShape) {
                                 addStripAction(R.drawable.ic_shape_builder, entry.label, toolKey = "shape_builder") { optionExpandController.openTool("shape_builder", "Shape Builder") }
                             }
-                            "shape_blend" -> if (isMulti && anyShape) {
+                            "shape_blend" -> if (isMulti && anyVector) {
                                 addStripAction(R.drawable.ic_blend_mode, entry.label, toolKey = "shape_blend") { optionExpandController.openTool("shape_blend", "Blend Tool") }
                             }
                             "shape_shaper" -> addStripAction(R.drawable.ic_shaper, entry.label, toolKey = "shape_shaper") { optionExpandController.openTool("shape_shaper", "Shaper") }
