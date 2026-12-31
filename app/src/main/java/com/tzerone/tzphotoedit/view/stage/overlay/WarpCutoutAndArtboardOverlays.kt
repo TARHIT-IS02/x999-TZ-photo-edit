@@ -456,7 +456,7 @@ internal fun StageOverlayRenderer.drawShapeBuilderOverlayImpl(
                 viewScale = viewScale,
                 density = density,
                 subtract = isSubtract,
-                pattern = ShapeBuilderOverlayRenderer.Pattern.NET
+                pattern = ShapeBuilderOverlayRenderer.Pattern.DOTS
             )
         } else {
             sbCellStrokePaint.color = if (isCut) Color.argb(225, 13, 148, 136) else Color.argb(225, 226, 232, 240)

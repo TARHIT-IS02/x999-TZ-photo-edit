@@ -360,6 +360,10 @@ class BottomStripController(
                     callbacks.hideStylesPopup()
                     optionExpandController.openTool("shape_blend", "Blend Tool")
                 }
+                addStripAction(R.drawable.ic_offset_path, "offset path", toolKey = "vector_path") {
+                    callbacks.hideStylesPopup()
+                    optionExpandController.openTool("vector_path", "Offset Path")
+                }
             }
             addStripAction(R.drawable.ic_merge_layers, "merge") {
                 callbacks.hideStylesPopup()
@@ -756,7 +760,7 @@ class BottomStripController(
                         "text_3d" -> addStripAction(R.drawable.ic_3d, entry.label, toolKey = "text_3d") { maybeHideStyles(); optionExpandController.openTool("text_3d", "3D Text") }
                         "text_3d_shadow" -> addStripAction(R.drawable.ic_3d_shadow, entry.label, toolKey = "text_3d_shadow") { maybeHideStyles(); optionExpandController.openTool("text_3d_shadow", "3D Shadow") }
                         "layer_mask" -> if (!isMulti) addStripAction(R.drawable.ic_mask, entry.label, toolKey = "layer_mask") { maybeHideStyles(); optionExpandController.openTool("layer_mask", "Mask") }
-                        "vector_path" -> if (!isMulti) addStripAction(R.drawable.ic_offset_path, entry.label, toolKey = "vector_path") {
+                        "vector_path" -> addStripAction(R.drawable.ic_offset_path, entry.label, toolKey = "vector_path") {
                             maybeHideStyles()
                             optionExpandController.openTool("vector_path", "Offset Path")
                         }
@@ -879,7 +883,7 @@ class BottomStripController(
                                     optionExpandController.openTool("shape_edit_points", "Edit Points")
                                 }
                             }
-                            "vector_path" -> if (!isMulti && sel is ShapeLayer) {
+                            "vector_path" -> if (anyVector) {
                                 addStripAction(R.drawable.ic_offset_path, entry.label, toolKey = "vector_path") {
                                     optionExpandController.openTool("vector_path", "Offset Path")
                                 }
