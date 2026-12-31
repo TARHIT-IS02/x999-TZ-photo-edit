@@ -112,8 +112,6 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                     updateProjectLive(res.first)
                     onSelectLayerIds(newIds)
                     onRestoreSelection(newIds.first())
-                    val countLabel = if (newIds.size == 1) "editable shape" else "${newIds.size} shapes"
-                    Toast.makeText(context, "${op.label} applied ($countLabel)", Toast.LENGTH_SHORT).show()
                     refreshActiveTool()
                 }
 
@@ -126,58 +124,52 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                         heightDp = 62,
                         onClick = onClick
                     ).apply {
-                        layoutParams = LinearLayout.LayoutParams(dp(68), dp(62)).apply {
-                            setMargins(dp(3), dp(2), dp(3), dp(2))
+                        layoutParams = LinearLayout.LayoutParams(0, dp(62), 1f).apply {
+                            setMargins(dp(3), dp(3), dp(3), dp(3))
                         }
                     }
                     targetRow.addView(card)
                 }
 
-                val scroll = HorizontalScrollView(context).apply {
-                    isHorizontalScrollBarEnabled = false
+                val rowWrap = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
                     )
                 }
-                bindScrollMemory("pathfinder_cards", scroll)
 
-                val rowWrap = LinearLayout(context).apply {
-                    orientation = LinearLayout.VERTICAL
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                    )
-                }
-
-                // Row 1: Shape Modes (Unite, Subtract/Minus Front, Intersect, Exclude)
+                // Row 1: Shape Modes (Unite, Subtract, Intersect, Exclude)
                 val shapeModesRow = LinearLayout(context).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    setPadding(0, dp(2), 0, dp(2))
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    )
                 }
                 addBoolCard(shapeModesRow, R.drawable.ic_boolean_unite, "Unite") { runOp(PathfinderOp.UNITE) }
                 addBoolCard(shapeModesRow, R.drawable.ic_boolean_subtract, "Subtract") { runOp(PathfinderOp.MINUS_FRONT) }
                 addBoolCard(shapeModesRow, R.drawable.ic_boolean_intersect, "Intersect") { runOp(PathfinderOp.INTERSECT) }
                 addBoolCard(shapeModesRow, R.drawable.ic_boolean_exclude, "Exclude") { runOp(PathfinderOp.EXCLUDE) }
-                addBoolCard(shapeModesRow, R.drawable.ic_boolean_minus_back, "Minus Back") { runOp(PathfinderOp.MINUS_BACK) }
 
-                // Row 2: Pathfinders (Divide, Trim, Merge, Crop, Outline)
+                // Row 2: Pathfinders (Divide, Trim, Crop, Outline — duplicate Merge & Minus Back removed)
                 val pathfindersRow = LinearLayout(context).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    setPadding(0, dp(2), 0, dp(2))
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    )
                 }
                 addBoolCard(pathfindersRow, R.drawable.ic_boolean_divide, "Divide") { runOp(PathfinderOp.DIVIDE) }
                 addBoolCard(pathfindersRow, R.drawable.ic_boolean_trim, "Trim") { runOp(PathfinderOp.TRIM) }
-                addBoolCard(pathfindersRow, R.drawable.ic_boolean_merge, "Merge") { runOp(PathfinderOp.MERGE) }
                 addBoolCard(pathfindersRow, R.drawable.ic_boolean_crop, "Crop") { runOp(PathfinderOp.CROP) }
                 addBoolCard(pathfindersRow, R.drawable.ic_boolean_outline, "Outline") { runOp(PathfinderOp.OUTLINE) }
 
                 rowWrap.addView(shapeModesRow)
                 rowWrap.addView(pathfindersRow)
-                scroll.addView(rowWrap)
-                left.addView(scroll)
+                left.addView(rowWrap)
             }
             return true
         }

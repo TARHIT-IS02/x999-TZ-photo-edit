@@ -450,13 +450,11 @@ internal fun MainActivity.syncFloatingGridBarImpl() {
         binding.btnGridClearV.visibility = if (advOn) View.GONE else View.VISIBLE
 
         binding.btnGridCount.visibility = View.VISIBLE
-        binding.btnGridCount.text = if (advOn) "Sliders" else "Cols / Rows"
+        binding.btnGridCount.text = if (advOn) "Sliders" else "Grid"
         binding.btnGridCount.background = boxBg()
         binding.btnGridCount.setTextColor(txtPri)
 
-        binding.btnGridPos.background = boxBg()
-        binding.btnGridPos.setTextColor(txtPri)
-        binding.btnGridPos.visibility = if (advOn) View.GONE else View.VISIBLE
+        binding.btnGridPos.visibility = View.GONE
         binding.btnGridDelGuide.background = boxBg()
         binding.btnGridDelGuide.setColorFilter(danger)
         binding.btnGridDelGuide.alpha = if (binding.canvasStage.selectedGuideIndex >= 0) 1f else 0.45f
@@ -816,7 +814,7 @@ internal fun MainActivity.showGridSlidersBottomPopup() {
 
     val card = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(16), dp(10), dp(16), dp(14))
+        setPadding(dp(16), dp(4), dp(16), dp(14))
         background = GradientDrawable().apply {
             setColor(bgCard)
             cornerRadii = floatArrayOf(topRadius, topRadius, topRadius, topRadius, 0f, 0f, 0f, 0f)
@@ -824,24 +822,30 @@ internal fun MainActivity.showGridSlidersBottomPopup() {
         }
     }
 
-    // Subtle drag handle bar for polished bottom sheet feel
+    // Generous touch-target drag handle bar supporting drag-to-close
+    val handleWrap = android.widget.FrameLayout(this).apply {
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(24)
+        )
+    }
     val handle = View(this).apply {
         background = GradientDrawable().apply {
             setColor(ThemeManager.dividerColor(dark))
             cornerRadius = dp(2).toFloat()
         }
-        layoutParams = LinearLayout.LayoutParams(dp(36), dp(4)).apply {
-            gravity = Gravity.CENTER_HORIZONTAL
-            bottomMargin = dp(8)
+        layoutParams = android.widget.FrameLayout.LayoutParams(dp(40), dp(4)).apply {
+            gravity = Gravity.CENTER
         }
     }
-    card.addView(handle)
+    handleWrap.addView(handle)
+    card.addView(handleWrap)
 
-    // Header row: title + reset + done (neutral theme-matched buttons)
+    // Header row: title + reset + done (pinned at top)
     val hdr = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(0, 0, 0, dp(6))
+        setPadding(0, 0, 0, dp(8))
     }
     val tvTitle = TextView(this).apply {
         text = if (advOn) "Advance Grid Sliders" else "Grid & Guide Sliders"
@@ -875,6 +879,25 @@ internal fun MainActivity.showGridSlidersBottomPopup() {
     hdr.addView(btnClose)
     card.addView(hdr)
 
+    // Fixed-height scrollable body so popup height stays clean & symmetrical
+    val bodyScroll = android.widget.ScrollView(this).apply {
+        isVerticalScrollBarEnabled = false
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(250)
+        )
+    }
+    val body = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(0, 0, 0, dp(4))
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+    }
+    bodyScroll.addView(body)
+    card.addView(bodyScroll)
+
     // Compact Sync toggle row using centralized ThemeManager.applySwitchTheme
     val syncRow = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -898,7 +921,7 @@ internal fun MainActivity.showGridSlidersBottomPopup() {
         ThemeManager.applySwitchTheme(this, dark)
     }
     syncRow.addView(swSync)
-    card.addView(syncRow)
+    body.addView(syncRow)
 
     var syncing = false
 
@@ -908,10 +931,12 @@ internal fun MainActivity.showGridSlidersBottomPopup() {
         maxVal: Int,
         initialVal: Int,
         suffix: String,
+        enabled: Boolean = true,
         onChange: (Int) -> Unit
     ): (Int) -> Unit {
         val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            alpha = if (enabled) 1f else 0.45f
             setPadding(0, dp(2), 0, dp(6))
         }
         val top = LinearLayout(this).apply {
@@ -940,6 +965,7 @@ internal fun MainActivity.showGridSlidersBottomPopup() {
             gravity = Gravity.CENTER_VERTICAL
         }
         val sb = SeekBar(this).apply {
+            isEnabled = enabled
             max = (maxVal - minVal).coerceAtLeast(1)
             progress = initialVal.coerceIn(minVal, maxVal) - minVal
             ThemeManager.applySeekBarTheme(this, dark)
@@ -951,11 +977,13 @@ internal fun MainActivity.showGridSlidersBottomPopup() {
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(txtPri)
             gravity = Gravity.CENTER
+            isEnabled = enabled
             background = ThemeManager.pillDrawable(this@showGridSlidersBottomPopup, dark, active = false, radiusDp = 8)
             layoutParams = LinearLayout.LayoutParams(dp(32), dp(28)).apply {
                 if (delta < 0) marginEnd = dp(4) else marginStart = dp(4)
             }
             setOnClickListener {
+                if (!enabled) return@setOnClickListener
                 val cur = minVal + sb.progress
                 val next = (cur + delta).coerceIn(minVal, maxVal)
                 if (next != cur) {
@@ -969,7 +997,7 @@ internal fun MainActivity.showGridSlidersBottomPopup() {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 val v = minVal + progress
                 tvVal.text = "$v$suffix"
-                if (fromUser && !syncing) onChange(v)
+                if (fromUser && !syncing && enabled) onChange(v)
             }
             override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
             override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
@@ -980,7 +1008,7 @@ internal fun MainActivity.showGridSlidersBottomPopup() {
 
         wrap.addView(top)
         wrap.addView(ctrlRow)
-        card.addView(wrap)
+        body.addView(wrap)
         return { v: Int ->
             val cl = v.coerceIn(minVal, maxVal)
             sb.progress = cl - minVal
@@ -1053,7 +1081,7 @@ internal fun MainActivity.showGridSlidersBottomPopup() {
                 }
             })
         }
-        card.addView(presetRow)
+        body.addView(presetRow)
 
         btnReset.setOnClickListener {
             val def = com.tzerone.tzphotoedit.model.AdvancedGridConfig()
@@ -1130,7 +1158,7 @@ internal fun MainActivity.showGridSlidersBottomPopup() {
             syncing = true; setVUi(0); syncing = false
             applyNormalGuides(h, 0)
         }
-        card.addView(quickGuideRow)
+        body.addView(quickGuideRow)
 
         setHUi = addSliderRow("Rows (Horizontal)", 0, 50, project.grid.hGuides.size.coerceIn(0, 50), "") { r ->
             val c = if (swSync.isChecked) r else project.grid.vGuides.size.coerceIn(0, 50)
@@ -1145,6 +1173,18 @@ internal fun MainActivity.showGridSlidersBottomPopup() {
             if (swSync.isChecked) setHUi(r)
             syncing = false
             applyNormalGuides(r, c)
+        }
+
+        // Integrated Guide Position slider (replaces standalone POS button)
+        val curGuidePos = binding.canvasStage.getSelectedGuidePosition()
+        val guidePctInit = if (curGuidePos != null) (curGuidePos * 100f).roundToInt().coerceIn(1, 99) else 50
+        val guidePosLabel = if (curGuidePos != null) {
+            "Selected Guide Position"
+        } else {
+            "Guide Position (select a guide line)"
+        }
+        addSliderRow(guidePosLabel, 1, 99, guidePctInit, "%", enabled = curGuidePos != null) { pct ->
+            binding.canvasStage.setSelectedGuidePosition(pct / 100f)
         }
 
         val presetRow = LinearLayout(this).apply {
@@ -1173,7 +1213,7 @@ internal fun MainActivity.showGridSlidersBottomPopup() {
                 }
             })
         }
-        card.addView(presetRow)
+        body.addView(presetRow)
 
         btnReset.setOnClickListener {
             syncing = true
@@ -1189,6 +1229,40 @@ internal fun MainActivity.showGridSlidersBottomPopup() {
         setContentView(card)
         setCanceledOnTouchOutside(true)
     }
+
+    // Smooth drag-to-close on top drag handle bar
+    var dragStartRawY = 0f
+    handleWrap.setOnTouchListener { _, event ->
+        when (event.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                dragStartRawY = event.rawY
+                true
+            }
+            android.view.MotionEvent.ACTION_MOVE -> {
+                val dy = (event.rawY - dragStartRawY).coerceAtLeast(0f)
+                card.translationY = dy
+                true
+            }
+            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                val dy = (event.rawY - dragStartRawY).coerceAtLeast(0f)
+                if (dy > dp(60).toFloat()) {
+                    card.animate()
+                        .translationY(card.height.toFloat().coerceAtLeast(dp(300).toFloat()))
+                        .setDuration(150L)
+                        .withEndAction { dlg.dismiss() }
+                        .start()
+                } else {
+                    card.animate()
+                        .translationY(0f)
+                        .setDuration(150L)
+                        .start()
+                }
+                true
+            }
+            else -> false
+        }
+    }
+
     btnClose.setOnClickListener { dlg.dismiss() }
     dlg.window?.apply {
         setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))

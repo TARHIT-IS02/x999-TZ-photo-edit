@@ -471,7 +471,6 @@ internal fun MainActivity.mergeMultiSelectedLayersImpl() {
                     layersDrawerController.setExternalSelection(emptySet())
                 }
                 selectLayer(mergedLayer.id)
-                Toast.makeText(this, "Merged ${selectedLayers.size} layers", Toast.LENGTH_SHORT).show()
             }
     
         } catch (_: OutOfMemoryError) {

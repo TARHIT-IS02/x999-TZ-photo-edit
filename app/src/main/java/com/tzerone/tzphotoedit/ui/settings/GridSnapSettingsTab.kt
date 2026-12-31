@@ -146,14 +146,13 @@ internal fun buildGridSnapSettingsTab(
         // =========================================================================
         // SUB-SECTION 1: NORMAL GRID (Preserved original app grid controls)
         // =========================================================================
-        normalContainer.addView(makeSectionLabel("GRID OVERLAY & GUIDES"))
-        val toggleCard = makeSectionCard()
+        val normalToggleCard = makeSectionCard()
         swGridOverlay = addSwitchRow(
-            toggleCard,
+            normalToggleCard,
             "Normal Grid",
-            "Enable standard grid overlay (turns off Advance Grid)",
+            "Enable standard grid overlay",
             curGrid.enabled && !curAppSettings.advancedGridTool,
-            true
+            false
         ) { checked ->
             if (!ui.syncingGridUi) {
                 val updatedS = AppSettingsStore.update(context) {
@@ -167,8 +166,12 @@ internal fun buildGridSnapSettingsTab(
                 ui.syncingGridUi = false
             }
         }
+        normalContainer.addView(normalToggleCard)
+
+        normalContainer.addView(makeSectionLabel("GUIDES OVERLAY"))
+        val customGuidesToggleCard = makeSectionCard()
         swCustomGuides = addSwitchRow(
-            toggleCard,
+            customGuidesToggleCard,
             "Custom Guide Lines",
             "Display draggable horizontal & vertical guides",
             curGrid.showGuides,
@@ -178,7 +181,7 @@ internal fun buildGridSnapSettingsTab(
                 callbacks.onUpdateGrid(callbacks.getProject().grid.copy(showGuides = checked), false)
             }
         }
-        normalContainer.addView(toggleCard)
+        normalContainer.addView(customGuidesToggleCard)
 
         normalContainer.addView(makeSectionLabel("GUIDES, COUNT & POSITION"))
         val guidesCard = makeSectionCard()
@@ -897,6 +900,26 @@ internal fun buildGridSnapSettingsTab(
             }
         }
 
+        val advanceToggleCard = makeSectionCard()
+        swEnableAdvEngine = addSwitchRow(
+            advanceToggleCard,
+            "Advance Grid",
+            "Enable 9-mode Advance Grid",
+            curGrid.enabled && curAppSettings.advancedGridTool,
+            false
+        ) { checked ->
+            if (!ui.syncingGridUi) {
+                val updated = AppSettingsStore.update(context) { it.copy(advancedGridTool = checked) }
+                val nextG = callbacks.getProject().grid.copy(enabled = checked)
+                callbacks.onSettingsChanged(updated)
+                callbacks.onUpdateGrid(nextG, false)
+                ui.syncingGridUi = true
+                swGridOverlay.setCheckedSilently(nextG.enabled && !updated.advancedGridTool)
+                ui.syncingGridUi = false
+            }
+        }
+        advanceContainer.addView(advanceToggleCard)
+
         // Card 1: Grid Engine
         advanceContainer.addView(makeSectionLabel("GRID ENGINE"))
         val engineCard = makeSectionCard()
@@ -921,24 +944,6 @@ internal fun buildGridSnapSettingsTab(
         themeRefreshHooks.add { d ->
             tvAdvInfoPill.background = ThemeManager.pillDrawable(context, d, active = true, radiusDp = 20)
             tvAdvInfoPill.setTextColor(ThemeManager.textPrimary(d))
-        }
-
-        swEnableAdvEngine = addSwitchRow(
-            engineCard,
-            "Advance Grid",
-            "Enable 9-mode Advance Grid (turns off Normal Grid)",
-            curGrid.enabled && curAppSettings.advancedGridTool,
-            true
-        ) { checked ->
-            if (!ui.syncingGridUi) {
-                val updated = AppSettingsStore.update(context) { it.copy(advancedGridTool = checked) }
-                val nextG = callbacks.getProject().grid.copy(enabled = checked)
-                callbacks.onSettingsChanged(updated)
-                callbacks.onUpdateGrid(nextG, false)
-                ui.syncingGridUi = true
-                swGridOverlay.setCheckedSilently(nextG.enabled && !updated.advancedGridTool)
-                ui.syncingGridUi = false
-            }
         }
         val swAdvShowGrid = addSwitchRow(
             engineCard,
