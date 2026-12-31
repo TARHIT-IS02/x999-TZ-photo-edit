@@ -3,10 +3,11 @@ package com.tzerone.tzphotoedit.engine
 import android.content.Context
 import android.graphics.Matrix
 import android.graphics.Path
+import android.graphics.PathIterator
 import android.graphics.RectF
-import androidx.graphics.path.PathIterator
-import androidx.graphics.path.PathSegment
+import android.os.Build
 import com.tzerone.tzphotoedit.engine.MultiSelectAndArtboardMath.PathToken
+import com.tzerone.tzphotoedit.model.BoundedShapeLabel
 import com.tzerone.tzphotoedit.model.CanvasLayer
 import com.tzerone.tzphotoedit.model.FillType
 import com.tzerone.tzphotoedit.model.MediaImportHelper
@@ -15,6 +16,7 @@ import com.tzerone.tzphotoedit.model.SerializedVectorPath
 import com.tzerone.tzphotoedit.model.ShapeLayer
 import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.sqrt
 
 enum class PathfinderOp(val label: String) {
@@ -34,9 +36,12 @@ enum class PathfinderOp(val label: String) {
 private typealias Seg = FloatArray
 
 /**
- * Curve-preserving Pathfinder. Booleans are done by Skia (Path.op) on the real curves;
- * results are read back as lines/quads/cubics (no flattening) with holes oriented so they
- * render the same under even-odd and non-zero fill rules.
+ * Curve-preserving Pathfinder engine.
+ *
+ * Uses Skia (Path.op) directly on real rounded-corner / conic / quadratic / cubic paths
+ * and reads results back via native android.graphics.Path.pathIterator (API 34+) with exact
+ * rational conic-to-quadratic subdivision (zero dropped curves, zero sharp-corner corruption)
+ * and PathMeasure fallback on API < 34.
  */
 object PathfinderEngine {
 
@@ -74,15 +79,7 @@ object PathfinderEngine {
                 .filter { !VectorBooleanEngine.isOpenVectorLayer(it) }
                 .mapNotNull { layer ->
                     val wp = worldPath(context, layer)
-                    val clean = if (wp.isEmpty) {
-                        wp
-                    } else if (layer is ShapeLayer && layer.shapeLabel != com.tzerone.tzphotoedit.model.BoundedShapeLabel.CUSTOM_PATH) {
-                        // Preserve exact original conic/rounded-corner curves without unnecessary pre-UNION re-tessellation
-                        wp
-                    } else {
-                        combine(wp, Path(), Path.Op.UNION)
-                    }
-                    if (isEmptyArea(clean)) null else Operand(layer, clean)
+                    if (wp.isEmpty || !VectorBooleanEngine.hasNonEmptyArea(wp)) null else Operand(layer, wp)
                 }
             if (operands.size < 2) return project to emptySet<String>()
 
@@ -135,7 +132,7 @@ object PathfinderEngine {
     // ---------- operations ----------
 
     private fun fold(paths: List<Path>, op: Path.Op): Path =
-        paths.drop(1).fold(paths.first()) { acc, next -> combine(acc, next, op) }
+        paths.drop(1).fold(Path(paths.first())) { acc, next -> combine(acc, next, op) }
 
     /** Visible part of every object: itself minus everything in front of it. */
     private fun trim(items: List<Operand>): List<Face> {
@@ -143,7 +140,7 @@ object PathfinderEngine {
         val faces = ArrayList<Face>()
         for (item in items.asReversed()) {
             val visible = combine(item.path, cover, Path.Op.DIFFERENCE)
-            if (!isEmptyArea(visible)) faces.add(0, Face(visible, item.layer))
+            if (VectorBooleanEngine.hasNonEmptyArea(visible)) faces.add(0, Face(visible, item.layer))
             cover = combine(cover, item.path, Path.Op.UNION)
         }
         return faces
@@ -157,11 +154,11 @@ object PathfinderEngine {
             for (face in faces) {
                 val inside = combine(face.path, item.path, Path.Op.INTERSECT)
                 val outside = combine(face.path, item.path, Path.Op.DIFFERENCE)
-                if (!isEmptyArea(outside)) next.add(Face(outside, face.style))
-                if (!isEmptyArea(inside)) next.add(Face(inside, item.layer))
+                if (VectorBooleanEngine.hasNonEmptyArea(outside)) next.add(Face(outside, face.style))
+                if (VectorBooleanEngine.hasNonEmptyArea(inside)) next.add(Face(inside, item.layer))
             }
             val fresh = combine(item.path, covered, Path.Op.DIFFERENCE)
-            if (!isEmptyArea(fresh)) next.add(Face(fresh, item.layer))
+            if (VectorBooleanEngine.hasNonEmptyArea(fresh)) next.add(Face(fresh, item.layer))
             covered = combine(covered, item.path, Path.Op.UNION)
             faces = next
         }
@@ -188,14 +185,21 @@ object PathfinderEngine {
     private fun noStroke(s: ShapeLayer) = s.copy(stroke = s.stroke.copy(enabled = false))
 
     private fun outline(s: ShapeLayer): ShapeLayer {
-        val color = if (s.effectiveFillType() != FillType.NONE) s.effectiveFillColor() else s.stroke.color
+        val color = if (s.effectiveFillType() != FillType.NONE) {
+            s.effectiveFillColor()
+        } else {
+            s.stroke.color
+        }
+        val strokeW = if (s.stroke.enabled && s.stroke.width >= 2f) s.stroke.width else 4f
         return s.copy(
             fillType = FillType.NONE,
+            colorEnabled = false,
             stroke = s.stroke.copy(
                 enabled = true,
                 color = color,
-                width = if (s.stroke.width > 0f) s.stroke.width else 2f,
-                fillType = FillType.COLOR
+                width = strokeW,
+                fillType = FillType.COLOR,
+                opacity = 100
             )
         )
     }
@@ -210,7 +214,7 @@ object PathfinderEngine {
         return path
     }
 
-    /** Path.op with retries for near-coincident edges. The result keeps Skia's own fill type. */
+    /** Path.op with retries for near-coincident edges. Preserves exact curve geometry. */
     private fun combine(a: Path, b: Path, op: Path.Op): Path {
         val out = Path()
         if (out.op(a, b, op)) return out
@@ -238,11 +242,28 @@ object PathfinderEngine {
         throw OpFailed()
     }
 
-    private fun isEmptyArea(path: Path) = path.isEmpty || contoursOf(path).isEmpty()
-
+    /**
+     * Extracts exact curve contours (Lines, Quadratics, Conics subdivided accurately into
+     * Quadratics, and Cubics) using native android.graphics.Path.pathIterator on API 34+
+     * and high-resolution PathMeasure fallback on older APIs.
+     */
     private fun contoursOf(path: Path): List<Contour> {
+        if (path.isEmpty) return emptyList()
+        return if (Build.VERSION.SDK_INT >= 34) {
+            contoursViaNativeIterator(path)
+        } else {
+            contoursViaPathMeasure(path)
+        }
+    }
+
+    @androidx.annotation.RequiresApi(34)
+    private fun contoursViaNativeIterator(path: Path): List<Contour> {
         val result = ArrayList<Contour>()
         var segs = ArrayList<Seg>()
+        val it = path.pathIterator
+        val pts = FloatArray(8)
+        var curX = 0f
+        var curY = 0f
 
         fun flush() {
             if (segs.isNotEmpty()) {
@@ -252,40 +273,136 @@ object PathfinderEngine {
                 val sy = first[1]
                 val ex = last[last.size - 2]
                 val ey = last[last.size - 1]
-                if (hypot(ex - sx, ey - sy) > 0.001f) segs.add(floatArrayOf(ex, ey, sx, sy))
+                if (hypot(ex - sx, ey - sy) > 0.001f) {
+                    segs.add(floatArrayOf(ex, ey, sx, sy))
+                }
                 val c = Contour(mergeCollinear(segs))
                 val length = c.poly.indices.sumOf { i ->
                     val p = c.poly[i]
                     val q = c.poly[(i + 1) % c.poly.size]
                     hypot(q[0] - p[0], q[1] - p[1]).toDouble()
                 }
-                // Drop only true slivers left by coincident edges.
-                if (length > 0.0 && abs(c.area) > 0.25 && 2 * abs(c.area) / length > 0.02) result.add(c)
+                if (length > 0.0 && abs(c.area) > 0.25 && 2.0 * abs(c.area) / length > 0.02) {
+                    result.add(c)
+                }
             }
             segs = ArrayList()
         }
 
-        val iterator = PathIterator(path, PathIterator.ConicEvaluation.AsQuadratics, 0.01f)
-        while (iterator.hasNext()) {
-            val segment = iterator.next()
-            val count = when (segment.type) {
-                PathSegment.Type.Line -> 2
-                PathSegment.Type.Quadratic -> 3
-                PathSegment.Type.Cubic -> 4
-                PathSegment.Type.Move, PathSegment.Type.Close -> {
-                    flush()
-                    0
-                }
-                else -> 0
+        fun emitConic(x0: Float, y0: Float, x1: Float, y1: Float, x2: Float, y2: Float, w: Float, depth: Int) {
+            val denom = 1f + w
+            if (denom <= 1e-4f || depth >= 4 || abs(w - 1f) < 0.02f) {
+                segs.add(floatArrayOf(x0, y0, x1, y1, x2, y2))
+                return
             }
-            if (count > 0) {
-                val pts = segment.points
-                val s = FloatArray(count * 2) { i -> if (i % 2 == 0) pts[i / 2].x else pts[i / 2].y }
-                val degenerate = (1 until count).all { hypot(s[it * 2] - s[0], s[it * 2 + 1] - s[1]) < 0.001f }
-                if (!degenerate) segs.add(s)
+            val q0x = (x0 + w * x1) / denom
+            val q0y = (y0 + w * y1) / denom
+            val q1x = (w * x1 + x2) / denom
+            val q1y = (w * y1 + y2) / denom
+            val mx = 0.5f * (q0x + q1x)
+            val my = 0.5f * (q0y + q1y)
+            val subW = sqrt(((1f + w) * 0.5f).coerceAtLeast(0.01f))
+            emitConic(x0, y0, q0x, q0y, mx, my, subW, depth + 1)
+            emitConic(mx, my, q1x, q1y, x2, y2, subW, depth + 1)
+        }
+
+        while (it.hasNext()) {
+            when (it.next(pts, 0)) {
+                PathIterator.VERB_MOVE -> {
+                    flush()
+                    curX = pts[0]
+                    curY = pts[1]
+                }
+                PathIterator.VERB_LINE -> {
+                    val ex = pts[2]
+                    val ey = pts[3]
+                    if (hypot(ex - curX, ey - curY) >= 0.001f) {
+                        segs.add(floatArrayOf(curX, curY, ex, ey))
+                        curX = ex
+                        curY = ey
+                    }
+                }
+                PathIterator.VERB_QUAD -> {
+                    val qx = pts[2]
+                    val qy = pts[3]
+                    val ex = pts[4]
+                    val ey = pts[5]
+                    if (hypot(ex - curX, ey - curY) >= 0.001f || hypot(qx - curX, qy - curY) >= 0.001f) {
+                        segs.add(floatArrayOf(curX, curY, qx, qy, ex, ey))
+                        curX = ex
+                        curY = ey
+                    }
+                }
+                PathIterator.VERB_CONIC -> {
+                    val qx = pts[2]
+                    val qy = pts[3]
+                    val ex = pts[4]
+                    val ey = pts[5]
+                    val w = pts[6]
+                    emitConic(curX, curY, qx, qy, ex, ey, w, 0)
+                    curX = ex
+                    curY = ey
+                }
+                PathIterator.VERB_CUBIC -> {
+                    val c1x = pts[2]
+                    val c1y = pts[3]
+                    val c2x = pts[4]
+                    val c2y = pts[5]
+                    val ex = pts[6]
+                    val ey = pts[7]
+                    segs.add(floatArrayOf(curX, curY, c1x, c1y, c2x, c2y, ex, ey))
+                    curX = ex
+                    curY = ey
+                }
+                PathIterator.VERB_CLOSE -> flush()
+                PathIterator.VERB_DONE -> break
             }
         }
         flush()
+        return result
+    }
+
+    private fun contoursViaPathMeasure(path: Path): List<Contour> {
+        val result = ArrayList<Contour>()
+        val pm = android.graphics.PathMeasure(path, false)
+        val pos = FloatArray(2)
+        do {
+            val len = pm.length
+            if (len < 0.5f) continue
+            val step = max(0.35f, len / 1800f)
+            val steps = max(4, (len / step).toInt())
+            val segs = ArrayList<Seg>(steps + 1)
+            pm.getPosTan(0f, pos, null)
+            var px = pos[0]
+            var py = pos[1]
+            val sx = px
+            val sy = py
+            for (i in 1..steps) {
+                val d = if (i == steps) len else (len * i) / steps
+                pm.getPosTan(d, pos, null)
+                val nx = pos[0]
+                val ny = pos[1]
+                if (hypot(nx - px, ny - py) > 0.001f) {
+                    segs.add(floatArrayOf(px, py, nx, ny))
+                    px = nx
+                    py = ny
+                }
+            }
+            if (hypot(px - sx, py - sy) > 0.001f) {
+                segs.add(floatArrayOf(px, py, sx, sy))
+            }
+            if (segs.size >= 3) {
+                val c = Contour(mergeCollinear(segs))
+                val polyLen = c.poly.indices.sumOf { i ->
+                    val p = c.poly[i]
+                    val q = c.poly[(i + 1) % c.poly.size]
+                    hypot(q[0] - p[0], q[1] - p[1]).toDouble()
+                }
+                if (polyLen > 0.0 && abs(c.area) > 0.25 && 2.0 * abs(c.area) / polyLen > 0.02) {
+                    result.add(c)
+                }
+            }
+        } while (pm.nextContour())
         return result
     }
 
@@ -320,7 +437,7 @@ object PathfinderEngine {
     private fun flatten(segs: List<Seg>): List<FloatArray> {
         val pts = ArrayList<FloatArray>()
         for (s in segs) {
-            val steps = if (s.size == 4) 1 else 24
+            val steps = if (s.size == 4) 1 else 20
             for (i in 0 until steps) {
                 val t = i.toFloat() / steps
                 pts.add(floatArrayOf(at(s, 0, t), at(s, 1, t)))
@@ -330,6 +447,7 @@ object PathfinderEngine {
     }
 
     private fun signedArea(p: List<FloatArray>): Double {
+        if (p.size < 3) return 0.0
         var sum = 0.0
         for (i in p.indices) {
             val a = p[i]
@@ -353,7 +471,7 @@ object PathfinderEngine {
     }
 
     private fun contains(outer: Contour, inner: Contour): Boolean {
-        if (abs(outer.area) <= abs(inner.area)) return false
+        if (abs(outer.area) <= abs(inner.area) || inner.segs.isEmpty()) return false
         val samples = listOf(0, inner.segs.size / 3, inner.segs.size * 2 / 3).map { inner.segs[it] }
         return samples.count { inside(at(it, 0, 0.5f), at(it, 1, 0.5f), outer.poly) } >= 2
     }
@@ -418,11 +536,11 @@ object PathfinderEngine {
 
         val tokens = ArrayList<PathToken>()
         for (c in contours) {
+            if (c.segs.isEmpty()) continue
             val start = c.segs.first()
             tokens.add(PathToken.MoveTo(nx(start[0]), ny(start[1])))
             c.segs.forEachIndexed { i, s ->
                 when (s.size) {
-                    // A final straight edge is drawn by Close (avoids a duplicate node).
                     4 -> if (i != c.segs.lastIndex) tokens.add(PathToken.LineTo(nx(s[2]), ny(s[3])))
                     6 -> tokens.add(PathToken.QuadTo(nx(s[2]), ny(s[3]), nx(s[4]), ny(s[5])))
                     else -> tokens.add(

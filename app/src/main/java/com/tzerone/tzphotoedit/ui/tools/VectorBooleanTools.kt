@@ -109,6 +109,7 @@ internal fun ToolPanelHost.populateVectorBooleanAndArtboardTool(
                         ).show()
                         return
                     }
+                    pushHistory(curProj)
                     updateProjectLive(res.first)
                     onSelectLayerIds(newIds)
                     onRestoreSelection(newIds.first())

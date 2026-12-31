@@ -227,6 +227,7 @@ object VectorBooleanEngine {
                 shapeLabel = BoundedShapeLabel.CUSTOM_PATH,
                 cornerRadius = 0,
                 cornerRadii = null,
+                cornerEnabled = listOf(true, true, true, true),
                 maskEnabled = false,
                 perspectiveEnabled = false,
                 customVectorPath = cvp
